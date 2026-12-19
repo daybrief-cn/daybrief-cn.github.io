@@ -1,0 +1,14 @@
+{
+  "days": [
+    "2026-12-19"
+  ],
+  "editions": [
+    {
+      "date": "2026-12-19",
+      "slot": "evening",
+      "key": "2026-12-19-1",
+      "file": "guides.json",
+      "updated_at": "2026-12-19 21:24"
+    }
+  ]
+}
