@@ -1,9 +1,8 @@
 name: Verify Dec 20 Daily Hot evening edition
 on:
   schedule:
-    # 20:15 and 21:45 Beijing time, after the initial run and the final retry.
-    - cron: '15 12 20 12 *'
-    - cron: '45 13 20 12 *'
+    # Beijing time: check tonight's recovery window and report the result.
+    - cron: '29,53 14 20 12 *'
   workflow_dispatch:
 permissions:
   actions: read
