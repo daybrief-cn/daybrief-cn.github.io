@@ -6,8 +6,11 @@ on:
     - cron: '15,35,55 4 * * *'
     - cron: '7 5,13 * * *'
     - cron: '7,17,37,57 12 * * *'
-    # Additional late delivery checks; the program stops requesting once the current edition is live.
-    - cron: '49,53 14 * * *'
+    # Afternoon checks also cover delayed delivery of scheduled events.
+    - cron: '11 6-11 * * *'
+    # Tonight's short observation and a final daily recovery check.
+    - cron: '53 14 20 12 *'
+    - cron: '7 14 * * *'
   workflow_dispatch:
     inputs:
       probe:
