@@ -64,7 +64,8 @@ def chat(messages, timeout=120, usage=None):
     }
 
     last_err = None
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
+    attempts = 1 if os.environ.get("DAILYHOT_MODEL_KEY") else _MAX_ATTEMPTS
+    for attempt in range(1, attempts + 1):
         try:
             req = urllib.request.Request(url, data=payload, headers=headers, method="POST")
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -79,7 +80,7 @@ def chat(messages, timeout=120, usage=None):
                 raise Exception(last_err)
         except Exception as e:
             last_err = f"模型接口请求失败: {type(e).__name__}"
-        if attempt < _MAX_ATTEMPTS:
+        if attempt < attempts:
             time.sleep(_RETRY_WAIT_SEC)
     raise Exception(last_err)
 

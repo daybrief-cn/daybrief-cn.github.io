@@ -15,7 +15,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: daily-hot-publication
+  group: daily-hot-${{ inputs.mode == 'test' && 'test' || 'publication' }}
   cancel-in-progress: false
 env:
   TZ: Asia/Shanghai
@@ -118,7 +118,7 @@ jobs:
 
   save:
     needs: [plan, build]
-    if: inputs.mode != 'test'
+    if: "!cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && inputs.mode != 'test'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -148,6 +148,7 @@ jobs:
 
   deploy:
     needs: save
+    if: "!cancelled() && needs.save.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

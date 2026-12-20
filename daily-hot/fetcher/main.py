@@ -385,6 +385,10 @@ def main(usage):
                 raise ValueError("禁止将回放数据作为当日新抓取结果发布")
         base = OUTPUT / "replay" / date_str if args.no_fetch else PUBLIC
         destination = base if args.no_fetch else OUTPUT / "day"
+        if args.publish and not args.no_ai and os.environ.get("DAILYHOT_MODEL_KEY"):
+            baseline = prepare(result, slot, cfg, usage, False, base=base)
+            if len(baseline["top"]) != 10:
+                raise ValueError("有效要闻不足十条，保留上一期")
         edition = prepare(result, slot, cfg, usage, not args.no_ai, base=base)
         edition["unavailable"] = [n for n, status in report.items() if status != "正常"]
         if args.check:
