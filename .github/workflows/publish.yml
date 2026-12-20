@@ -33,24 +33,33 @@ jobs:
     timeout-minutes: 15
     outputs:
       publish: ${{ steps.collect.outputs.publish }}
+      persist: ${{ steps.collect.outputs.persist }}
+      revision: ${{ steps.plan.outputs.revision }}
     steps:
       - uses: actions/checkout@v6
         with:
           ref: main
           persist-credentials: false
+      - name: Determine whether this build needs a fresh edition
+        id: plan
+        run: |
+          python3 -B scripts/test_reading.py
+          node --check js/reader.js
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 -B -c 'from pathlib import Path; import json; refs=json.loads(Path("data/index.json").read_text()).get("editions",[]); print("current=" + ("yes" if refs and refs[0].get("reading_version")==2 else "no"))' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || steps.plan.outputs.current != 'yes'
         with:
           node-version: '22'
       - uses: actions/checkout@v4
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || steps.plan.outputs.current != 'yes'
         with:
           repository: imsyy/DailyHotApi
           ref: d634267ac3407cd43f5f6f9397bef43279296c97
           path: boards-api
           persist-credentials: false
       - name: Build the platform collector
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || steps.plan.outputs.current != 'yes'
         run: |
           cp scripts/package-lock.json boards-api/
           cd boards-api
@@ -63,13 +72,13 @@ jobs:
           EDITION: ${{ inputs.edition }}
         run: |
           if [ "$EVENT" = 'push' ]; then
-            echo 'publish=yes' >> "$GITHUB_OUTPUT"
-            exit 0
+            EDITION=build
           fi
           if [ "$EVENT" = 'schedule' ]; then EDITION=schedule; fi
           set -o pipefail
           python3 -B scripts/public_brief.py "$EDITION" | tee "$RUNNER_TEMP/edition.log"
           grep -E '^publish=(yes|no)$' "$RUNNER_TEMP/edition.log" >> "$GITHUB_OUTPUT"
+          grep -E '^persist=(yes|no)$' "$RUNNER_TEMP/edition.log" >> "$GITHUB_OUTPUT"
       - name: Package only the public site
         if: steps.collect.outputs.publish == 'yes'
         run: |
@@ -100,8 +109,8 @@ jobs:
         id: deployment
 
   save:
-    needs: deploy
-    if: github.event_name != 'push'
+    needs: [build, deploy]
+    if: needs.build.outputs.persist == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -114,7 +123,10 @@ jobs:
         with:
           name: github-pages
       - name: Preserve the published editions
+        env:
+          REVISION: ${{ needs.build.outputs.revision }}
         run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
           # Only copy the generated data from the artifact that was just deployed.
           mkdir -p _published
           tar -xf artifact.tar -C _published

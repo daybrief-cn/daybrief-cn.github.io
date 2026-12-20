@@ -103,15 +103,13 @@ def topic_events(boards, make_event):
         for name, item in sorted(group, key=lambda pair:pair[1]['rank']):
             best.setdefault(name, item)
         name, item = min(best.items(), key=lambda pair:pair[1]['rank'])
-        summary = ' · '.join(f"{n}热榜第 {x['rank']} 位" for n,x in best.items())+'。'
         stamp = item['captured_at']
-        event = make_event(name, category_for(item['title']), item['url'], stamp[:10],
-                           item['title'], summary, key='topic:'+key)
+        event = make_event(name, category_for(item['title']), item['url'],
+                           stamp[:10], item['title'], '', key='topic:'+key)
         event.update(hot_topic=True, captured_at=stamp, original=item['title'])
         event['sources'] = [{'platform':n,'url':x['url'],'rank':x['rank'],
                              'captured_at':x['captured_at']} for n,x in best.items()]
-        event['history'] = [{'date':stamp[:10], 'source':item['url'],'platform':name,
-                             'summary':summary, 'title':item['title']}]
+        event['history'] = []
         events.append(event)
     return events
 
@@ -121,26 +119,43 @@ def valid_topic(event):
         allowed_url(s.get('platform'), s.get('url','')) for s in event['sources']))
 
 
-def select_topics(events):
-    def rank(event):
-        title = event['title']
-        concrete = bool(re.search(
-            r'\d|考试|赛事|停运|消费|工资|民生|医疗|救援|预警|发布|回应|比赛|政策|芯片|夺冠|展出|上映|晚会|通报',
-            title))
-        return (-len(event['sources']), not concrete, min(s['rank'] for s in event['sources']))
+def upgrade_topic(event):
+    if not valid_topic(event):
+        return None
+    if event.get('reading_source') and event.get('briefing'):
+        return event
+    return dict(event, title=event.get('original',event['title']), summary='', history=[])
 
-    candidates = sorted((e for e in events if valid_topic(e)),
-                        key=rank)
-    selected, counts, platforms = [], {}, {}
-    for event in candidates:
-        category, name = event['category'], event['sources'][0]['platform']
-        if counts.get(category,0) >= 3 or platforms.get(name,0) >= 3:
+
+def match_headlines(left, right):
+    a,b = normalize(left),normalize(right)
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    if min(len(a),len(b)) < 10 or a[:4] != b[:4]:
+        return False
+    if set(re.findall(r'\d+',left)) != set(re.findall(r'\d+',right)):
+        return False
+    return SequenceMatcher(None,a,b,autojunk=False).ratio() >= .89
+
+
+def connect_topics(topics, articles, today):
+    """Match articles to the day's topics without transferring the platform post."""
+    comparable = [e for e in articles if e.get('summary') and (e.get('briefing') or e.get('facts'))
+                  and e.get('last_seen','') >= today.isoformat()]
+    for topic in topics:
+        matches = [e for e in comparable if match_headlines(topic['original'],e['title'])]
+        if len(matches) != 1:
             continue
-        selected.append(event['id'])
-        counts[category] = counts.get(category,0)+1
-        platforms[name] = platforms.get(name,0)+1
-        if len(selected) == 10:
-            return selected
-    # Keep the promised size when there are enough genuine candidates, even on
-    # a day when categories are unusually concentrated.
-    return (selected+[e['id'] for e in candidates if e['id'] not in selected])[:10]
+        article = matches[0]
+        source = article.get('reading_source') or article['sources'][0]
+        body = article.get('briefing') or [
+            f"{item['label']}。{item['text']}" for item in article.get('facts',[])]
+        topic.update(reading_key=source['url'], reading_source=source, title=article['title'],
+                     category=article['category'], summary=article['summary'], briefing=body,
+                     history=[dict(date=today.isoformat(), source=source['url'], platform=source['platform'],
+                                   summary=article['summary'], title=article['title'])])
+        for key in ('reading_photos','reading_credit','story'):
+            if key in article:
+                topic[key] = article[key]

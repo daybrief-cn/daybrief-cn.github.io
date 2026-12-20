@@ -10,7 +10,7 @@ let theme = 'light';
 try { const stored=localStorage.getItem('dailyhot-theme'); if(['light','dark'].includes(stored))theme=stored; }catch{}
 document.documentElement.dataset.theme=theme;
 </script>
-<link rel="stylesheet" href="css/reader.css">
+<link rel="stylesheet" href="css/reader.css?v=reading-2">
 </head>
 <body>
 <div id="app"><main class="unavailable">正在打开简报…</main></div>
@@ -30,8 +30,8 @@ if(location.protocol==='file:'&&!window.SNAPSHOT&&!window.DEMO){
  document.write('<script src="'+base+'snapshot-data.js"><\/script>');
 }
 </script>
-<script src="js/briefing.js?v=topics-1"></script>
+<script src="js/briefing.js?v=reading-2"></script>
 <script src="js/scenes.js"></script>
 <script src="js/follow.js"></script>
-<script src="js/reader.js?v=topics-1"></script>
+<script src="js/reader.js?v=reading-2"></script>
 </body></html>

@@ -70,6 +70,7 @@ const Brief = (() => {
  }
  function cluster(e){
   const title=e.title;
+  if(e.reading_key)return e.reading_key;
   if(e.notice||e.id?.startsWith('public-'))return e.sources[0].url;
   if(/(?:会宁|甘肃).*(?:震|救灾|抗震)/.test(title))return '会宁震后';
   if(/G20|二十国集团|迈阿密/.test(title))return 'G20';

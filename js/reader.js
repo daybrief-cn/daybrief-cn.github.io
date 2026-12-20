@@ -62,7 +62,7 @@ function saveSearchTerm(term){
 function clearSearchHist(){ save(searchHistKey,[]); }
 const storage = new Map();
 let corrections = [];
-const boardOnly=e=>['抖音','微博','知乎','B站','百度'].includes(e.sources?.[0]?.platform);
+const boardOnly=e=>!e.reading_source&&['抖音','微博','知乎','B站','百度'].includes(e.sources?.[0]?.platform);
 const noise=s=>/^(?:来源|稿源|发布时间|责任编辑|编辑|记者|作者)\s*[:：][^。！？\n]{0,75}。?$|datalist\s*\[|(?:document|window|location)\s*\.|<script\b|\{\{[^}]+\}\}|\b(?:var|let|const)\s+[\w$]+\s*=|htmlVideoCode|playerParas/i.test(s||'');
 function readable(e){
  for(const correction of corrections){
@@ -171,7 +171,7 @@ function detailLink(e){
 }
 function topStories(){
  const rows=new Map(day.events.map(e=>[e.id,e]));
- return day.top.map(id=>rows.get(id)).filter(Boolean);
+ return day.top.map(id=>rows.get(id)).filter(e=>e&&!boardOnly(e));
 }
 const issuePath=(mode='home',extra={})=>url(mode,{...(query.get('issue')||mode!=='home'?{issue:current.key}:{}),...extra});
 function art(name,cls='scene'){
@@ -291,7 +291,13 @@ function homeTabs(view, count, matched){
  return '<div class="home-tabs">'+switchLinks(entries,'topics')+'<div class="home-controls"><button class="tune" data-act="prefs" aria-label="调整阅读偏好" title="调整阅读偏好">'+icon('prefs')+'<span>定制简报</span></button>'+ (view==='since'?'':densityControl)+'</div></div>';
 }
 function stories(){
- return day.events.filter(e=>e.hot_topic||e.story);
+ const seen=new Set();
+ return day.events.filter(e=>{
+  if(boardOnly(e)||!(e.story||e.reading_source||e.facts?.length))return false;
+  const id=e.reading_key||e.id;
+  if(seen.has(id))return false;
+  seen.add(id);return true;
+ });
 }
 function selection(){
  const top=topStories();
@@ -299,13 +305,6 @@ function selection(){
  const readings=stories();
  const result=Brief.select(top,readings,latest?notices.filter(e=>!isFollowed(e.id)?.done):[],prefs,
   latest?unreadChanges().map(x=>x.e).filter(e=>e.notice||day.events.some(item=>item.id===e.id)):[]);
- if(top.some(e=>e.hot_topic)){
-  const seen=new Set();
-  result.picked=[...result.picked,...top].filter(e=>{
-   if((!e.hot_topic&&!e.story)||seen.has(e.id))return false;
-   seen.add(e.id);return true;
-  }).slice(0,10);
- }
  if(demo||!Brief.labels(prefs).length){
   result.picked=top;
   result.reasons.clear();
@@ -363,8 +362,27 @@ function licensedImage(e){
  if(!media?.license||!media.credit||!media.alt||!/^assets\/news\/[\w/-]+\.(webp|png|jpe?g)$/i.test(media.path||''))return null;
  return { ...media, url:window.V4_MEDIA?.[media.path]||media.path };
 }
+function readingFigure(e){
+ const photoURL=pressPhoto(e);
+ if(photoURL)return '<figure class="reading-figure press-photo"><img data-reading-photo src="'+esc(photoURL)+'" alt="'+esc(e.title)+'的公报随附照片" loading="lazy" decoding="async" referrerpolicy="no-referrer">'+
+  '<figcaption>公报随附照片 · 香港特区政府新闻处</figcaption></figure>';
+ const photo=licensedImage(e);
+ if(!photo)return '<figure class="reading-figure">'+heroArt(Scenes.choose(e),e)+'<figcaption>示意图</figcaption></figure>';
+ const safe=url=>/^https:\/\//i.test(url||'');
+ const credit=safe(photo.credit_url)?'<a href="'+esc(photo.credit_url)+'" target="_blank" rel="noopener noreferrer">'+esc(photo.credit)+'</a>':esc(photo.credit);
+ const license=safe(photo.license_url)?'<a href="'+esc(photo.license_url)+'" target="_blank" rel="noopener noreferrer">'+esc(photo.license)+'</a>':esc(photo.license);
+ return '<figure class="reading-figure"><img src="'+esc(photo.url)+'" alt="'+esc(photo.alt)+'" loading="lazy" decoding="async"><figcaption>'+credit+' · '+license+'</figcaption></figure>';
+}
+function pressPhoto(e){
+ const photo=e.reading_photos?.find(url=>/^https:\/\/gia\.info\.gov\.hk\/general\/\d{6}\/\d{2}\/P\d{13}_photo_\d+\.(?:jpe?g|png)$/i.test(url));
+ return e.reading_credit&&photo?photo:'';
+}
+function readingCredit(e){
+ if(!e.reading_credit)return '';
+ return '<p class="original">正文与随附照片取自<a href="https://data.gov.hk/sc-data/dataset/hk-isd-gnmis-gnmis" target="_blank" rel="noopener noreferrer">香港开放数据平台「新闻公报」</a>，相关知识产权归香港特区政府及香港特区政府新闻处所有。<a href="https://data.gov.hk/en/terms-and-conditions" target="_blank" rel="noopener noreferrer">数据使用条款</a></p>';
+}
 function newsRow(e,i=0,{lead=false,summary=false,news=false,reason=''}={}){
- const s=e.sources?.[0]||{}, link=detailLink(e), num=i?'<span class="num" aria-hidden="true">'+String(i).padStart(2,'0')+'</span>':'';
+ const s=e.reading_source||e.sources?.[0]||{}, link=detailLink(e), num=i?'<span class="num" aria-hidden="true">'+String(i).padStart(2,'0')+'</span>':'';
  // A few feeds have only a multi-paragraph abstract. Keep the card's first sentence.
  const tag=e.carried?'往期收录':reason;
  const mark=tag?'<span class="reason">'+esc(tag.length>7?'偏好匹配':tag)+'</span>':'';
@@ -376,8 +394,9 @@ function newsRow(e,i=0,{lead=false,summary=false,news=false,reason=''}={}){
   (summary&&deck?'<p class="deck">'+mark+(e.deskDeck?'<span class="mobile-deck">'+esc(deck)+'</span><span class="desktop-deck">'+esc(e.deskDeck)+'</span>':esc(deck))+'</p>':'')+
   (!news?'<div class="by"><span>'+esc(e.category)+'</span>'+src(s)+(e.sources.length>1?'<span>等 '+e.sources.length+' 个来源</span>':publicationTime(s,true))+'</div>':'')+'</div>';
  const approved=lead?licensedImage(e):null;
+ const press=lead?pressPhoto(e):'';
  const artwork=lead&&summary&&!approved?Scenes.choose(e):'';
- const extra=!summary?'':approved?'<img class="lead-art" alt="" src="'+esc(approved.url)+'">':lead?heroArt(artwork,e):'';
+ const extra=!summary?'':approved?'<img class="lead-art" alt="" src="'+esc(approved.url)+'">':press?'<img class="lead-art" data-press-lead alt="公报随附照片" src="'+esc(press)+'" referrerpolicy="no-referrer">':lead?heroArt(artwork,e):'';
  const source=lead?'<div class="lead-source">'+num+ (s.url?src(s):esc(s.platform||''))+publicationTime(s,true)+'</div>':'';
  return '<article class="news-row card-link'+isLead+(extra?' has-art':'')+(artwork?' illustrated':'')+'"'+(artwork?' data-art="'+esc(artwork)+'"':'')+' data-event="'+esc(e.id)+'" data-link="'+link+'">'+
   (lead?source:'')+num+body+extra+(lead&&summary?leadActions(e):'')+'<span class="row-arrow">'+icon('next')+'</span></article>';
@@ -391,6 +410,7 @@ function searchResults(term, inArchive=false){
  const rows=inArchive?[...archive,...notices]:[...day.events,...notices.filter(e=>!e.ended)];
  const tokens=text.split(/\s+/);
  const filtered=rows.filter(e=>{
+  if(boardOnly(e))return false;
   const material=[e.title,e.original,e.category,e.update,e.summary,e.deck,e.excerpt,e.scope,...(e.briefing||[]),...(e.tasks||[]),...(e.history||[]).map(h=>h.update)].join(' ').toLowerCase();
   return tokens.every(token=>material.includes(token));
  });
@@ -481,15 +501,21 @@ function categoryPanel(){
   const menu=platformRanks.map(([name])=>'<a '+(name===selected?'aria-current="true" ':'')+'href="'+issuePath('rank',{cat:name})+'">'+esc(name)+'</a>').join('');
   const stamp=entries[0]?.captured_at||day.updated_at;
   const title=selected+' · '+entries.length+' 条'+(entries.length&&stamp?' · 收录 '+stamp.slice(11,16):'');
-  const list=entries.length?'<div class="news-sheet">'+entries.map((row,i)=>'<div class="board-row"><span class="num">'+(row.rank||i+1)+'</span><a href="'+esc(row.url)+'" target="_blank" rel="noopener noreferrer">'+esc(row.title)+icon('arrow')+'</a></div>').join('')+'</div>':empty('本期暂未获取 '+selected+' 热榜。');
+  const readingByUrl=new Map(day.events.filter(e=>e.reading_source).flatMap(e=>e.sources.map(s=>[s.url,e])));
+  const list=entries.length?'<div class="news-sheet">'+entries.map((row,i)=>{
+   const story=readingByUrl.get(row.url);
+   return '<div class="board-row"><span class="num">'+(row.rank||i+1)+'</span><a href="'+esc(story?detailLink(story):row.url)+'"'+(story?'':' target="_blank" rel="noopener noreferrer"')+'>'+esc(row.title)+icon(story?'next':'arrow')+'</a></div>';
+  }).join('')+'</div>':empty('本期暂未获取 '+selected+' 热榜。');
   return head+'<div class="filters platforms">'+menu+'</div></div><section id="category-results"><h2 class="rubric">'+esc(title)+'</h2>'+list+'<a class="load" href="'+original+'" target="_blank" rel="noopener noreferrer">查看平台实时榜单 '+icon('arrow')+'</a></section>';
  }
- const service=day.events.filter(e=>!e.story&&!e.hot_topic);
+ const service=day.events.filter(e=>!e.story&&!e.hot_topic&&!e.reading_source);
  const rows=guides?[...service,...notices.filter(e=>!e.ended&&!service.some(r=>r.sources[0].url===e.sources[0].url))]:stories();
  const topics=guides?['全部',...new Set(rows.map(item=>item.category))]:Object.keys(categorySymbols);
  const selected=topics.includes(query.get('cat'))?query.get('cat'):'全部';
  const tabs=topics.map(name=>'<a '+(selected===name?'aria-current="true" ':'')+'href="'+issuePath('grid',{cat:name,...(guides?{view:'notices'}:{})})+'">'+(guides?'':icon(categorySymbols[name]))+esc(name)+'</a>');
- const ordered=guides?rows:[...topStories().filter(e=>e.hot_topic||e.story),...rows.filter(e=>!day.top.includes(e.id))];
+ const top=topStories();
+ const matched=new Set(top.map(e=>e.reading_key).filter(Boolean));
+ const ordered=guides?rows:[...top,...rows.filter(e=>!day.top.includes(e.id)&&!matched.has(e.reading_key))];
  const filtered=ordered.filter(e=>selected==='全部'||selected===e.category);
  const limit=Math.max(10,Math.min(filtered.length,Number.parseInt(query.get('n'),10)||10));
  const content=filtered.length?listing(filtered.slice(0,limit),guides):'<section class="news-sheet category-empty">'+empty('本期暂无该分类的文章。')+'</section>';
@@ -601,22 +627,23 @@ function reportHTML(doc,source){
  }).join('');
 }
 function articleCopy(e,doc){
- const s=e.sources?.[0]||{},title=doc?.title||e.title;
+ const s=e.reading_source||e.sources?.[0]||{},title=doc?.title||e.title;
  const date=String(s.published||'').slice(0,16);
  const meta='<div class="detail-meta"><div class="by"><span>'+esc(e.category)+'</span><span>'+esc(s.platform)+(doc?'原文':'')+'</span>'+(date?'<time>'+esc(date)+'</time>':'')+'</div>'+originalLink(s,doc?.video,e.story||e.hot_topic)+'</div>';
  const opening=meta+'<h1 tabindex="-1">'+headline(title)+'</h1>';
  if(e.hot_topic){
-  return opening+'<div class="article-prose brief-copy"><h2>平台热榜收录</h2><p>'+esc(e.summary)+'</p><p>收录时间 '+esc(e.captured_at)+'。热榜反映关注度，话题中的说法请到原平台核实。</p></div>';
+  if(!e.reading_source||!e.briefing?.length)return opening+'<p class="read-status">这条话题暂未整理出可靠的正文，可在原平台查看讨论。</p>';
+  return opening+readingFigure(e)+'<div class="article-prose story-body">'+e.briefing.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+readingCredit(e);
  }
  if(e.story&&e.briefing?.length){
-  const paragraphs=e.briefing.slice(0,e.story==='space'?undefined:-1);
-  const credit=e.story==='screen'?'<p class="original">热度来自中文维基百科浏览量统计。背景节选自<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">词条贡献者</a>撰写的导言，已转为简体，按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 共享。</p>':
-   e.story==='football'?'<p class="original">比赛数据来自 <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB（ODbL 1.0）</a>。</p>':'';
-  return opening+'<div class="article-prose story-body">'+paragraphs.map((t,i)=>(e.story==='screen'&&i===1?'<h2>作品背景</h2>':'')+'<p>'+esc(t)+'</p>').join('')+'</div>'+credit;
+  const paragraphs=['screen','football'].includes(e.story)?e.briefing.slice(0,-1):e.briefing;
+  const credit=e.story==='screen'?'<p class="original">作品背景节选自<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">中文维基百科条目</a>，已转为简体，按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 共享。</p>':
+   e.story==='football'?'<p class="original">比赛数据来自 <a href="https://www.openligadb.de/en/license" target="_blank" rel="noopener noreferrer">OpenLigaDB（ODbL 1.0）</a>。</p>':readingCredit(e);
+  return opening+readingFigure(e)+'<div class="article-prose story-body">'+paragraphs.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+credit;
  }
  if(e.facts?.length){
   const rows=e.facts.map(row=>'<div><dt>'+esc(row.label)+'</dt><dd>'+esc(row.text)+'</dd></div>').join('');
-  return opening+(e.summary?'<p class="reading-intro">'+esc(e.summary)+'</p>':'')+
+  return opening+readingFigure(e)+(e.summary?'<p class="reading-intro">'+esc(e.summary)+'</p>':'')+
    '<div class="article-prose brief-copy"><h2>原文关键信息</h2><dl class="article-facts">'+rows+'</dl></div>';
  }
  if(doc){
@@ -662,11 +689,14 @@ function detail(e){
  const guide=editionGuide(e);
  const canTrack=!boardOnly(e)&&(e.notice||!!latestOf(e.id));
  const open='<div id="article-copy">'+(e.notice?noticeHTML(e):articleCopy(e,documentView))+'</div>';
+ const related=e.hot_topic&&e.reading_source?e.sources:e.sources.slice(1);
+ const relatedLinks=related.length&&!boardOnly(e)?'<h2>'+(e.hot_topic?'原平台讨论':'其他报道')+'</h2>'+related.map(s=>
+  '<div class="by">'+src(s)+(e.hot_topic?'':publicationTime(s))+'</div>').join(''):'';
  return '<div class="reading"><div class="detail-bar"><button data-act="back">'+icon('back')+'返回</button>'+(canTrack?trackButton(e):'')+'<button id="fav" data-act="fav" aria-pressed="'+fav+'">'+icon('pin',fav)+(fav?'已保存':'稍后读')+'</button></div>'+
  '<div class="reading-layout"><article class="detail news-sheet">'+laterNews(e)+open+
  (e.impact?'<h2>与你相关</h2><p>'+esc(e.impact)+'</p>':'')+
  (steps.length>1?'<h2>后续进展</h2>'+timelineMarkup(steps,e.title):'')+
- (e.sources.length>1?'<h2>其他报道</h2>'+e.sources.slice(1).map(s=>'<div class="by">'+src(s)+publicationTime(s)+'</div>').join(''):'')+'</article>'+guide+'</div></div>';
+ relatedLinks+'</article>'+guide+'</div></div>';
 }
 function zoomPhoto(trigger){
  const photos=Array.from(document.querySelectorAll('[data-act=zoom] img'));
@@ -1103,6 +1133,15 @@ $('#picker').addEventListener('pointerdown',event=>{
  handle.addEventListener('pointerup',up=>{if(up.clientY-start>52)closePicker()},{once:true});
 });
 document.addEventListener('error',event=>{
+ if(event.target.matches?.('[data-reading-photo]')&&channel){
+  event.target.closest('figure').outerHTML='<figure class="reading-figure">'+heroArt(Scenes.choose(channel),channel)+'<figcaption>示意图</figcaption></figure>';
+  return;
+ }
+ if(event.target.matches?.('[data-press-lead]')){
+  const row=event.target.closest('[data-event]');
+  const story=day.events.find(e=>e.id===row?.dataset.event);
+  if(story){event.target.outerHTML=heroArt(Scenes.choose(story),story);return}
+ }
  if(event.target.matches?.('.article-photo img'))event.target.closest('figure')?.remove();
  if(event.target.matches?.('[data-licensed-image]'))event.target.closest('figure')?.remove();
  if(event.target.matches?.('.lead-art img,img.lead-art')){

@@ -6,6 +6,7 @@ import html
 import json
 import re
 import sys
+from xml.etree.ElementTree import ParseError
 from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
@@ -16,13 +17,15 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 from article_facts import CHECKED, EXPIRED, attach, extract
 from open_stories import FEEDS, CREDITS, collect_stories, valid_story
-from hot_topics import PLATFORMS, clean_boards, collect as collect_hot_boards, topic_events, valid_topic, select_topics
+from hot_topics import PLATFORMS, clean_boards, collect as collect_hot_boards, topic_events, valid_topic, upgrade_topic, connect_topics
+from press_releases import FEED as PRESS_FEED, collect_releases
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CHINA = timezone(timedelta(hours=8))
 AGENT = "DayBrief"
 WINDOW_DAYS = 14
+READING_VERSION = 2
 MISSING_ROBOTS = {
     "www.12306.cn": "https://www.12306.cn/mormhweb/logFiles/error.html",
     "kjs.mof.gov.cn": "http://www.mof.gov.cn/404.htm",
@@ -52,6 +55,9 @@ SOURCES = (
     ("policy", "国家发展改革委", "国家政策",
      "https://www.ndrc.gov.cn/xxgk/zcfb/tz/wap_index.html",
      r"/xxgk/zcfb/tz/\d{6}/t\d{8}_\d+\.html"),
+    ("retail", "国家统计局", "财经",
+     "https://www.stats.gov.cn/sj/zxfb/",
+     r"/sj/zxfb/\d{6}/t\d{8}_\d+\.html"),
 )
 PUBLISHERS = {publisher: category for _, publisher, category, *_ in SOURCES}
 PUBLISHERS["武汉市政府门户网站"] = "社会热点"
@@ -216,6 +222,27 @@ def event_record(publisher, category, url, published, headline, summary, key=Non
     }
 
 
+def retail_facts(html_page, title):
+    text = plain(html_page)
+    match = re.search(
+        r'(\d{4})年1[—–-](\d{1,2})月份社会消费品零售总额', title)
+    if not match or not 2 <= int(match[2]) <= 12:
+        return None
+    year, month = match.groups()
+    total = re.search(
+        rf'1[—–-]{month}月份，社会消费品零售总额(\d+(?:\.\d+)?)亿元，同比增长(\d+(?:\.\d+)?)%', text)
+    monthly = re.search(
+        rf'(?<![—–\d]){month}月份，社会消费品零售总额(\d+(?:\.\d+)?)亿元，同比增长(\d+(?:\.\d+)?)%', text)
+    if not total or not monthly:
+        return None
+    headline = f'国家统计局公布 {year} 年 {month} 月消费数据'
+    lead = f'{month} 月社会消费品零售总额为 {monthly[1]} 亿元，同比增加 {monthly[2]}%。'
+    return headline, lead, [
+        (f'{month} 月', f'当月销售额为 {monthly[1]} 亿元，同比增加 {monthly[2]}%。'),
+        ('年内累计', f'从年初到 {month} 月，累计销售额为 {total[1]} 亿元，同比增加 {total[2]}%。')
+    ]
+
+
 def collect(source, today):
     kind, publisher, category, listing, path_rule = source
     if not permitted(listing):
@@ -226,6 +253,16 @@ def collect(source, today):
         window = 30 if kind == "jobs" else WINDOW_DAYS
         if not today - timedelta(days=window) <= published <= today:
             continue
+        if kind == "retail":
+            if "社会消费品零售总额" not in title or not permitted(url):
+                continue
+            result = retail_facts(fetch(url), title)
+            if result:
+                headline, summary, facts = result
+                event = event_record(publisher, category, url, published.isoformat(), headline, summary)
+                event["reading_source"] = event["sources"][0]
+                events.append(attach(event, facts))
+            break
         try:
             copy = notice_text(kind, title, today)
         except ValueError:
@@ -242,10 +279,17 @@ def collect(source, today):
             except (OSError, ValueError):
                 pass
         events.append(attach(event, facts))
-    return kind, bool(rows), events
+    return kind, bool(events) if kind == "retail" else bool(rows), events
 
 
 def safe_collect(source, today):
+    if source == "hk-press":
+        try:
+            items = collect_releases(fetch(PRESS_FEED,2_000_000),today,event_record,datetime.now(CHINA))
+            return source, bool(items), items
+        except (OSError, ParseError, ValueError, LookupError) as error:
+            print(f"{source}: {type(error).__name__}")
+            return source, False, []
     if isinstance(source, str) and source in FEEDS:
         return collect_stories(source, today, fetch, event_record)
     try:
@@ -315,9 +359,19 @@ def reviewed_rows(today):
 
 def restore_item(event):
     if event.get("hot_topic"):
-        return event if valid_topic(event) else None
+        return upgrade_topic(event)
     if event.get("story"):
-        return event if valid_story(event) else None
+        if not valid_story(event):
+            return None
+        if event["story"] == "screen" and ("热读榜" in event["title"] or "浏览" in event["title"] or "关注度" in event["title"]):
+            title = re.match(r"《[^》]+》", event["title"])
+            if title and len(event["briefing"]) > 2:
+                event["title"] = title[0] + "｜作品简介"
+                event["summary"] = re.split(r"(?<=[。！？])", event["briefing"][1], maxsplit=1)[0]
+                event["briefing"] = [*event["briefing"][1:-1], event["briefing"][-1]]
+                for version in event.get("history", []):
+                    version.update(title=event["title"], summary=event["summary"])
+        return event
     source = event["sources"][0]
     if source["platform"] not in PUBLISHERS:
         return None
@@ -327,53 +381,34 @@ def restore_item(event):
 
 
 def choose_top(events, today):
-    topics = select_topics([e for e in events if still_current(e, today)])
-    if topics:
-        return topics
-    stories = [e for e in events if valid_story(e) and still_current(e, today)]
-    if stories:
-        stories.sort(key=lambda e: (bool(e.get("carried")), -date.fromisoformat(e["last_seen"]).toordinal()))
-        picked = []
-        counts = {}
-        for event in balanced(stories):
-            kind = event["story"]
-            if counts.get(kind, 0) >= 3:
-                continue
-            counts[kind] = counts.get(kind, 0) + 1
-            picked.append(event["id"])
-        return picked[:10]
-    # Preserve earlier service-only issues as historical editions.
-    ranked = sorted(events, key=lambda event: (
-        today.isoformat() != event.get("valid_through"),
-        bool(event.get("carried")), not event.get("facts"),
-        -date.fromisoformat(event["last_seen"][:10]).toordinal(),
-    ))
-    picks = []
-    for event in balanced(ranked):
-        if not still_current(event, today):
+    candidates = [e for e in events if still_current(e, today) and e.get("summary")
+                  and ((e.get("reading_source") and e.get("briefing"))
+                       or valid_story(e) or e.get("facts"))]
+    topics = [e for e in candidates if e.get("reading_key")]
+    others = [e for e in candidates if not e.get("reading_key")]
+    others.sort(key=lambda e: (-date.fromisoformat(e["last_seen"][:10]).toordinal(),
+                               bool(e.get("carried"))))
+    picked, seen, categories, press_count = [], set(), {}, 0
+    for event in [*balanced(topics), *balanced(others)]:
+        key = event.get("reading_key") or event["sources"][0]["url"]
+        category = event["category"]
+        if (key in seen or categories.get(category,0) >= 3
+                or (event.get("story")=="hk-press" and press_count>=4)):
             continue
-        if sum(pick["sources"][0]["platform"] == event["sources"][0]["platform"] for pick in picks) >= 2:
-            continue
-        picks.append(event)
-        if len(picks) == 10:
+        seen.add(key)
+        categories[category] = categories.get(category,0)+1
+        picked.append(event["id"])
+        press_count += event.get("story") == "hk-press"
+        if len(picked) == 10:
             break
-    return [item["id"] for item in picks]
+    return picked
 
 
-def publish(slot, now, refresh=True, snapshot=None):
+def publish(slot, now):
     today = now.date()
     updated_at = now.strftime("%Y-%m-%d %H:%M")
     old_index = read(DATA / "index.json", {"editions": []})
-    if snapshot is not None:
-        if snapshot["date"] != today.isoformat() or snapshot["slot"] != slot:
-            raise ValueError("Hot board snapshot must match the current date and slot")
-        boards = clean_boards(snapshot["boards"], snapshot["updated_at"])
-    elif refresh:
-        boards = collect_hot_boards(updated_at, DATA.parent/"boards-api")
-        if not boards:
-            sys.exit("No live platform responses. Keeping the previous edition.")
-    else:
-        boards = {}
+    boards = collect_hot_boards(updated_at, DATA.parent/"boards-api")
     # Retain today's last successful snapshot per platform if a request failed.
     # Each entry carries its actual capture time, independent of edition time.
     for ref in old_index["editions"]:
@@ -385,25 +420,19 @@ def publish(slot, now, refresh=True, snapshot=None):
                 boards[name] = rows
     platform_count = len(boards)
     hot_events = topic_events(boards, event_record)
-    if refresh or snapshot is not None:
-        if len(select_topics(hot_events)) != 10:
-            sys.exit("Fewer than ten current hot topics. Keeping the previous edition.")
-    if refresh:
-        with ThreadPoolExecutor(max_workers=5) as workers:
-            results = list(workers.map(lambda source: safe_collect(source, today), (*FEEDS, *SOURCES)))
-    else:
-        results = []
+    with ThreadPoolExecutor(max_workers=5) as workers:
+        results = list(workers.map(lambda source: safe_collect(source, today), ("hk-press", *FEEDS, *SOURCES)))
     by_id = {item["id"]: item for _, _, rows in results for item in rows}
     available = [kind for kind, ok, _ in results if ok]
     failed = [kind for kind, ok, _ in results if not ok]
-    fallback = {publisher for kind, publisher, *_ in SOURCES if kind in failed or not refresh}
-    fallback.update(pub for kind, (pub, _) in CREDITS.items() if kind in failed or not refresh)
+    fallback = {publisher for kind, publisher, *_ in SOURCES if kind in failed}
+    fallback.update(pub for kind, (pub, _) in CREDITS.items() if kind in failed)
     for event in read(DATA / "archive.json", []):
-        if (event["sources"][0]["platform"] in fallback
-                and restore_item(event) and still_current(event, today)):
-            by_id.setdefault(event["id"], dict(event, carried=True))
-    for item in reviewed_rows(today):
-        by_id[item["id"]] = item
+        if event["sources"][0]["platform"] in fallback:
+            item = restore_item(event)
+            if item and still_current(item, today):
+                by_id.setdefault(item["id"], dict(item, carried=True))
+    connect_topics(hot_events, list(by_id.values()), today)
     by_id.update({item["id"]:item for item in hot_events})
     by_id = {key: item for key, item in by_id.items() if still_current(item, today)}
     ordered = sorted(by_id.values(), key=lambda e: e["sources"][0].get("published", e.get("captured_at","")), reverse=True)
@@ -428,11 +457,15 @@ def publish(slot, now, refresh=True, snapshot=None):
     relative_path = f"editions/{issue_key}.json"
     ref = {"date": date_key, "slot": slot, "key": issue_key,
            "file": relative_path, "updated_at": updated_at,
+           "reading_version": READING_VERSION,
            "incomplete": platform_count != len(PLATFORMS) or any(
                rows[0]["captured_at"][:10] != today.isoformat()
                or rows[0]["captured_at"][-5:] < ("11:35" if slot=="noon" else "19:55")
                for rows in boards.values())}
-    edition = {**ref, "events": events, "top": choose_top(events, today),
+    picks = choose_top(events, today)
+    if len(picks)<10 or not any(items for _,ok,items in results if ok):
+        sys.exit(f"Only {len(picks)} eligible readings or no new source data. Retaining the previous edition.")
+    edition = {**ref, "events": events, "top": picks,
                "boards": boards, "has_noon": slot == "evening" and noon is not None,
                "sources_checked": len(available), "sources_unavailable": len(failed)}
     write(DATA / relative_path, edition)
@@ -440,7 +473,7 @@ def publish(slot, now, refresh=True, snapshot=None):
     archive = {}
     for entry in editions:
         document = read(DATA / entry["file"], {"events": []})
-        items = [item for item in document["events"] if restore_item(item)]
+        items = [item for event in document["events"] if (item := restore_item(event))]
         if entry != ref:
             document["events"] = items
             document["top"] = choose_top(items, date.fromisoformat(entry["date"]))
@@ -463,26 +496,28 @@ def publish(slot, now, refresh=True, snapshot=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("slot", choices=["noon", "evening", "schedule", "restore"])
-    parser.add_argument("--board-snapshot", type=Path, help="Seed the current issue from a verified current-day snapshot")
+    parser.add_argument("slot", choices=["noon", "evening", "schedule", "build"])
     args = parser.parse_args()
     requested = args.slot
     now = datetime.now(CHINA)
-    slot = scheduled_slot(now) if requested == "schedule" else requested
+    index = read(DATA / "index.json", {"editions":[]})
+    if requested == "build" and any(r.get("reading_version") == READING_VERSION for r in index["editions"][:1]):
+        print("publish=yes")
+        print("persist=no")
+        sys.exit(0)
+    slot = scheduled_slot(now) if requested in ("schedule","build") else requested
     if requested == "schedule" and slot:
         for ref in read(DATA / "index.json", {"editions": []})["editions"]:
             if ref["date"] == now.date().isoformat() and ref["slot"] == slot:
                 due = "11:35" if slot == "noon" else "19:55"
-                if ref["updated_at"][-5:] >= due and not ref.get("incomplete"):
+                if (ref.get("reading_version")==READING_VERSION and
+                        ref["updated_at"][-5:] >= due and not ref.get("incomplete")):
                     slot = None
                 break
-    if requested == "restore":
-        current = read(DATA / "index.json", {"editions": []})["editions"][0]
-        issue_time = datetime.fromisoformat(current["updated_at"]).replace(tzinfo=CHINA)
-        publish(current["slot"], issue_time, refresh=False)
-    elif slot:
-        publish(slot, now, refresh=args.board_snapshot is None,
-                snapshot=read(args.board_snapshot, {}) if args.board_snapshot else None)
+    if slot:
+        publish(slot, now)
         print("publish=yes")
+        print("persist=yes")
     else:
         print("publish=no")
+        print("persist=no")

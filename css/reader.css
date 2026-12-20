@@ -341,6 +341,11 @@ img.lead-art {aspect-ratio:1000/386;object-position:center}
 .quick-take strong {font-size:.86em;color:var(--accent);white-space:nowrap}
 .quick-take p {font-size:.95em}
 .article-prose {line-break:strict;text-wrap:pretty}
+.reading-figure {margin:18px 0 24px}
+.reading-figure img,.reading-figure .lead-art {display:block;width:100%;border-radius:14px;overflow:hidden}
+.reading-figure img {height:auto;max-height:430px;object-fit:contain;background:var(--surface,var(--paper))}
+.reading-figure figcaption {margin-top:7px;color:var(--muted);font-size:.8em;line-height:1.5}
+.reading-figure figcaption a {text-decoration:underline;text-underline-offset:2px}
 .brief-copy h2 {font-size:.9em;color:var(--accent)}
 .read-status {color:var(--muted);font-size:.92em;line-height:1.65}
 .read-status button {color:var(--accent);padding:0 8px;min-height:44px}

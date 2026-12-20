@@ -4,11 +4,13 @@ import math
 import re
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode, quote
+from press_releases import PUBLISHER, OPEN
 
 CREDITS = {
     'screen': ('中文维基百科', '娱乐'),
     'football': ('OpenLigaDB', '体育'),
     'space': ('NASA / JPL', '科技与AI'),
+    'hk-press': (PUBLISHER, '社会热点'),
 }
 FILM = 'https://zh.wikipedia.org/'
 SPORT = 'https://www.openligadb.de/'
@@ -18,9 +20,15 @@ HOSTS = {'screen': FILM, 'football': SPORT, 'space': SPACE}
 
 def valid_story(item):
     kind = item.get('story')
+    if kind == 'hk-press':
+        source = item.get('reading_source') or {}
+        return (source.get('platform') == PUBLISHER and item.get('category') in OPEN
+                and source.get('url','').startswith('https://sc.isd.gov.hk/TuniS/www.info.gov.hk/gia/general/')
+                and len(item.get('briefing',[]))>=2 and bool(item.get('reading_credit')))
     source = item['sources'][0]
     return (kind in CREDITS and (source['platform'], item['category']) == CREDITS[kind]
-            and source['url'].startswith(HOSTS[kind]) and len(item.get('briefing', [])) >= 3)
+            and source['url'].startswith(HOSTS[kind])
+            and len(item.get('briefing', [])) >= (2 if kind == 'screen' else 3))
 
 
 def screen(get, today):
@@ -64,30 +72,10 @@ def screen(get, today):
         if len(intro) < 115 or len(intro) > 3400 or name[1][:4] in seen:
             continue
         seen.add(name[1][:4])
-        history = {p['date'][:10]: int(p['views']) for p in row.get('view_history', [])}
-        views = int(row['views'])
-        history[stats.isoformat()] = views
-        prev = history.get((stats - timedelta(days=1)).isoformat())
-        if views <= 0:
-            continue
-        label = f'{stats.month} 月 {stats.day} 日'
-        title = f'《{name[1]}》单日浏览量达 {views:,} 次'
-        summary = f'{label}，这部作品的条目获得 {views:,} 次浏览。'
-        if prev and prev != views:
-            pct = (views - prev) / prev * 100
-            if abs(pct) >= 1:
-                summary = summary[:-1] + f'，比前一天{"增加" if pct > 0 else "减少"} {abs(pct):.0f}%。'
-                if pct >= 15 and prev >= 1000:
-                    title = f'《{name[1]}》关注度上升，条目浏览量增长 {pct:.0f}%'
-        if int(row['rank']) <= 5:
-            title = f'《{name[1]}》登上中文维基百科热读榜第 {int(row["rank"])} 位'
-        detail = f'按世界时统计，该条目当天在中文维基百科的浏览量排名第 {int(row["rank"])}。'
-        if len(history) > 1:
-            peak = max(history, key=history.get)
-            detail += f'在有记录的最近 {len(history)} 天里，最高值出现在 {peak[5:]}，达到 {history[peak]:,} 次。'
-        detail += '浏览量反映读者关注度，不代表票房或收视率。'
+        title = f'《{name[1]}》｜作品简介'
+        summary = re.split(r'(?<=[。！？])', intro, maxsplit=1)[0]
         url = FILM + '?curid=' + str(pageid)
-        body = [summary + detail, *intro.splitlines(),
+        body = [*intro.splitlines(),
                 '背景资料取自中文维基百科该条目贡献者，节选导言并转为简体。按 CC BY-SA 4.0 共享，原文与作者记录见条目历史。https://creativecommons.org/licenses/by-sa/4.0/']
         yield url, stats, title, summary, list(filter(str.strip, body))
 
