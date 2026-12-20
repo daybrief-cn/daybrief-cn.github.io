@@ -80,4 +80,6 @@ def extract(kind, page):
 def attach(item, facts):
     if facts:
         item["facts"] = [{"label": label, "text": value} for label, value in facts]
+        # Older public readers already support a list of factual paragraphs.
+        item["briefing"] = [f"{label}。{value}" for label, value in facts]
     return item

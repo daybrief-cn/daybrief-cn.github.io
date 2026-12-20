@@ -312,7 +312,8 @@ def restore_item(event):
     if source["platform"] not in PUBLISHERS:
         return None
     event["category"] = PUBLISHERS[source["platform"]]
-    return attach(event, CHECKED.get(source["url"]))
+    facts = CHECKED.get(source["url"]) or [(row["label"], row["text"]) for row in event.get("facts", [])]
+    return attach(event, facts)
 
 
 def choose_top(events, today):
