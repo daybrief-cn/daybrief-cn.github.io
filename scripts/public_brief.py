@@ -6,7 +6,7 @@ import html
 import json
 import re
 import sys
-import xml.etree.ElementTree as ET
+from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
+from article_facts import CHECKED, EXPIRED, attach, extract
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -25,25 +26,65 @@ MISSING_ROBOTS = {
     "kjs.mof.gov.cn": "http://www.mof.gov.cn/404.htm",
 }
 SOURCES = (
-    ("rail", "铁路 12306", "交通出行",
+    ("rail", "铁路 12306", "社会热点",
      "https://www.12306.cn/mormhweb/zxdt/index_zxdt.html",
      r"/mormhweb/zxdt_news/\d{6}/t\d{8}_\d+\.html"),
-    ("exam", "浙江省教育考试院", "考试考证",
+    ("exam", "浙江省教育考试院", "浙江本地",
      "https://www.zjzs.net/col/col53/index.html",
      r"/art/\d{4}/\d{1,2}/\d{1,2}/art_53_\d+\.html"),
-    ("jobs", "泉州市人力资源和社会保障局", "实习就业",
+    ("admissions", "浙江省教育考试院", "浙江本地",
+     "https://www.zjzs.net/col/col43/index.html",
+     r"/art/\d{4}/\d{1,2}/\d{1,2}/art_43_\d+\.html"),
+    ("registration", "浙江省教育考试院", "浙江本地",
+     "https://www.zjzs.net/col/col156/index.html",
+     r"/art/\d{4}/\d{1,2}/\d{1,2}/art_156_\d+\.html"),
+    ("jobs", "泉州市人力资源和社会保障局", "社会热点",
      "https://rsj.quanzhou.gov.cn/zwgk/zxdt/syzk/",
      r"/zwgk/zxdt/syzk/\d{6}/t\d{8}_\d+\.htm"),
-    ("mof", "财政部会计司", "考试考证",
+    ("mof", "财政部会计司", "财经",
      "https://kjs.mof.gov.cn/gongzuotongzhi/",
      r"/gongzuotongzhi/\d{6}/t\d{8}_\d+\.htm"),
+    ("bus", "苏州市交通运输局", "社会热点",
+     "https://jtj.suzhou.gov.cn/",
+     r"/szjt/gongshi/\d{6}/[a-z0-9]+\.shtml"),
+    ("policy", "国家发展改革委", "国家政策",
+     "https://www.ndrc.gov.cn/xxgk/zcfb/tz/wap_index.html",
+     r"/xxgk/zcfb/tz/\d{6}/t\d{8}_\d+\.html"),
+)
+PUBLISHERS = {publisher: category for _, publisher, category, *_ in SOURCES}
+PUBLISHERS["武汉市政府门户网站"] = "社会热点"
+REVIEWED = (
+    ("国家发展改革委", "https://www.ndrc.gov.cn/xxgk/zcfb/tz/202612/t20261217_1410678.html",
+     "2026-12-17", "2027-01-01", "核电零碳电力证书制度将于 2027 年 1 月实施",
+     "国家发展改革委发布发改能源〔2026〕1770号文件，明确证书核发、划转及管理制度。",
+     [("生效日期", "2027 年 1 月 1 日。"),
+      ("核算单位", "每份证书对应 1000 千瓦时核电电量，有效期两年。"),
+      ("用途", "可用于非化石能源电力消费认证及产品碳足迹管理。现阶段随核电电量划转，暂不交易。")]),
+    ("浙江省教育考试院", "https://www.zjzs.net/art/2026/12/16/art_43_12816.html",
+     "2026-12-16", "2027-01-15", "浙江公布 2027 年 4 月自学考试报名安排",
+     "2027 年 1 月 11 日开始办理报名。新考生先注册，已注册考生可直接报考科目。",
+     CHECKED["https://www.zjzs.net/art/2026/12/16/art_43_12816.html"]),
+    ("浙江省教育考试院", "https://www.zjzs.net/art/2026/12/18/art_156_12824.html",
+     "2026-12-18", "2026-12-31", "浙江发布全国英语等级考试报名登记说明",
+     "部分考生报考 2027 年上半年笔试前须提前登记，各地安排见当地考试机构公告。",
+     CHECKED["https://www.zjzs.net/art/2026/12/18/art_156_12824.html"]),
+    ("武汉市政府门户网站", "https://www.wuhan.gov.cn/zwgk/tzgg/202612/t20261219_2898932.shtml",
+     "2026-12-19", "2026-12-20", "武汉新城快线 12 月 20 日停运",
+     "武汉新城快线 12 月 20 日全线停运，月票顺延一天。",
+     [("停运范围", "12 月 20 日新城快线全部列车停运。"),
+      ("月票", "在用月票有效期顺延一天。后续车次可在新城快线小程序核对。")]),
+    ("苏州市交通运输局", "https://jtj.suzhou.gov.cn/szjt/gongshi/202612/9dd5c47f6a0043bbab400ee1dc1a2227.shtml",
+     "2026-12-18", "2026-12-20", "苏州太湖一号赛事期间 3 条公交线暂停",
+     "12 月 20 日，苏州高新区公交 358、359、370 路在赛事临时管制期间停运。",
+     [("涉及线路", "公交 358 路、359 路、370 路。"),
+      ("恢复时间", "按赛事沿线路段的解封进度逐步恢复。")]),
 )
 ROW = re.compile(
     r'<li\b[^>]*>\s*<a\b[^>]*?\bhref\s*=\s*(["\'])([^"\']+)\1[^>]*>'
     r'(.*?)</a\s*>((?:(?!</li>).){0,500})</li\s*>',
     re.IGNORECASE | re.DOTALL,
 )
-ISO_DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
+ISO_DATE = re.compile(r"\b20\d\d[-/]\d\d[-/]\d\d\b")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -61,19 +102,26 @@ def fetch(url, limit=1_000_000):
         return content.decode(charset, errors="replace")
 
 
-def permitted(url):
-    root = urlsplit(url)
+@lru_cache(maxsize=16)
+def robots_for(origin):
     try:
-        rules = fetch(f"{root.scheme}://{root.netloc}/robots.txt")
+        rules = fetch(origin + "/robots.txt")
     except HTTPError as error:
+        host = urlsplit(origin).netloc
         if error.code in (404, 410) or (
-                error.code in (301, 302) and MISSING_ROBOTS.get(root.netloc)
-                and error.headers.get("Location") == MISSING_ROBOTS[root.netloc]):
-            return True
-        raise
+                error.code in (301, 302) and MISSING_ROBOTS.get(host)
+                and error.headers.get("Location") == MISSING_ROBOTS[host]):
+            rules = ""
+        else:
+            raise
     robots = RobotFileParser()
     robots.parse(rules.splitlines())
-    return robots.can_fetch(AGENT, url)
+    return robots
+
+
+def permitted(url):
+    root = urlsplit(url)
+    return robots_for(f"{root.scheme}://{root.netloc}").can_fetch(AGENT, url)
 
 
 def plain(value):
@@ -91,7 +139,7 @@ def parse_rows(page, listing, path_rule):
         match = ISO_DATE.search(plain(tail))
         if match:
             try:
-                published = date.fromisoformat(match[0])
+                published = date.fromisoformat(match[0].replace("/", "-"))
             except ValueError:
                 continue
             yield url, plain(raw_title), published
@@ -118,6 +166,14 @@ def notice_text(kind, text, today):
             span += f"至 {end.month} 月 {end.day} 日"
         return (f"{bureau}局 {span}部分列车{action}",
                 "铁路 12306 已列出涉及的列车和运行区间。请按出行日期核对始发站和车次。")
+    if kind == "admissions" and "高等教育自学考试" in text and "报名" in text:
+        match = re.search(r"(20\d\d)年(\d{1,2})月", text)
+        if match:
+            return (f"浙江公布 {match[1]} 年 {match[2]} 月自学考试报名安排",
+                    "省教育考试院发布了注册及报考安排，新考生和已注册考生按各自时间办理。")
+    if kind == "registration" and "全国英语等级考试" in text and "报名信息登记" in text:
+        return ("浙江发布全国英语等级考试报名登记说明",
+                "部分拟报考者须提前完成信息登记，各地日期和办理方式由当地考试机构公布。")
     if kind == "exam" and "浙江省成人高校招生" in text and "征求志愿" in text:
         match = re.search(r"第([一二三四])批（(本科|专科)）", text)
         if match:
@@ -133,6 +189,17 @@ def notice_text(kind, text, today):
         if year:
             return (f"{year[0]} 年会计资格考试公布考务安排",
                     "全国会计专业技术资格考试的日期和报名安排已公布，具体要求请以财政部及考区公告为准。")
+    if kind == "bus" and "公交" in text:
+        match = re.search(r"公交([\d、，,]{1,35})路(?:.+)?(停运|恢复|调整)", text)
+        if match:
+            routes, action = match.groups()
+            return (f"苏州公交 {routes} 路运行{action}",
+                    f"苏州市交通运输局公告涉及 {routes} 路。出发前可对照原公告核对生效日期和停靠站。")
+    if kind == "policy":
+        match = re.search(r"关于印发《([^《》]{4,55})》的通知", text)
+        if match:
+            return (f"发改委发布《{match[1]}》",
+                    "国家发展改革委公开了此政策文件。具体适用范围、实施要求和生效日期见正式文件。")
     return None
 
 
@@ -153,7 +220,7 @@ def collect(source, today):
         return kind, False, []
     rows = list(parse_rows(fetch(listing), listing, path_rule))
     events = []
-    for url, title, published in rows:
+    for url, title, published in sorted(rows, key=lambda row: row[2], reverse=True):
         window = 30 if kind == "jobs" else WINDOW_DAYS
         if not today - timedelta(days=window) <= published <= today:
             continue
@@ -164,100 +231,23 @@ def collect(source, today):
         if not copy:
             continue
         headline, summary = copy
-        events.append(event_record(publisher, category, url, published.isoformat(), headline, summary))
+        event = event_record(publisher, category, url, published.isoformat(), headline, summary)
+        facts = CHECKED.get(url)
+        if facts is None and len(events) < 5:
+            try:
+                if permitted(url):
+                    facts = extract("exam" if kind in ("admissions", "registration") else kind, fetch(url))
+            except (OSError, ValueError):
+                pass
+        events.append(attach(event, facts))
     return kind, bool(rows), events
-
-
-def forecast(today):
-    data = json.loads(fetch("https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=sc"))
-    updated = datetime.fromisoformat(data["updateTime"]).astimezone(CHINA)
-    if updated.date() != today:
-        return []
-    rows = []
-    for day in data["weatherForecast"]:
-        when = datetime.strptime(day["forecastDate"], "%Y%m%d").date()
-        if when != today + timedelta(days=1):
-            continue
-        low, high = day["forecastMintemp"]["value"], day["forecastMaxtemp"]["value"]
-        if not -20 <= low <= high <= 55:
-            continue
-        rows.append(event_record(
-            "香港天文台", "天气出行", "https://www.hko.gov.hk/sc/wxinfo/currwx/fnd.htm",
-            today.isoformat(), f"香港明天气温预计在 {low} 至 {high}℃ 之间",
-            f"香港天文台 {updated:%H:%M} 更新了 {when.month} 月 {when.day} 日的预测。九天预报可查逐日温度、风力和湿度。",
-            key="hk-weather-" + when.isoformat(),
-        ))
-    return rows
-
-
-def programmes(today):
-    page = fetch("https://www.lcsd.gov.hk/datagovhk/event/events.xml", 5_000_000)
-    if "<!DOCTYPE" in page.upper():
-        raise ValueError("Unexpected document type")
-    events = []
-    for item in ET.fromstring(page).findall("event"):
-        link = item.findtext("urlc", "").strip()
-        if not re.fullmatch(r"https://www\.lcsd\.gov\.hk/CE/CulturalService/Programme/tc/[\w/-]+\.html", link):
-            continue
-        time = re.match(r"^(\d{1,2}/\d{1,2}/\d{4})(?!\d)", item.findtext("predateC", "").strip())
-        title = plain(item.findtext("titlec", ""))
-        if not time or not 3 <= len(title) <= 65:
-            continue
-        try:
-            when = datetime.strptime(time[1], "%d/%m/%Y").date()
-            listed = date.fromisoformat(item.findtext("submitdate", "")[:10])
-        except ValueError:
-            continue
-        if today < when <= today + timedelta(days=30) and listed <= today:
-            events.append(event_record(
-                "香港康乐及文化事务署", "文体休闲", link, listed.isoformat(), title,
-                f"香港 · {when.month} 月 {when.day} 日有演出安排。场馆、场次和票务信息可在节目页查看。"))
-        if len(events) == 8:
-            break
-    return events
-
-
-SOFTWARE = {
-    "microsoft/vscode": ("VS Code", "代码编辑器"),
-    "microsoft/PowerToys": ("PowerToys", "Windows 实用工具集"),
-    "desktop/desktop": ("GitHub Desktop", "桌面版代码管理工具"),
-    "nodejs/node": ("Node.js", "JavaScript 运行环境"),
-}
-
-
-def releases(project, today):
-    name, kind = SOFTWARE[project]
-    page = fetch(f"https://github.com/{project}/releases.atom", 4_000_000)
-    if "<!DOCTYPE" in page.upper():
-        raise ValueError("Unexpected document type")
-    for entry in ET.fromstring(page).findall("{*}entry"):
-        link = entry.find("{*}link")
-        if link is None:
-            continue
-        url = link.get("href", "")
-        match = re.fullmatch(re.escape(f"https://github.com/{project}/releases/tag/")
-                             + r"(?:release-|v)?(\d+\.\d+\.\d+)", url)
-        if not match:
-            continue
-        changed = datetime.fromisoformat(entry.findtext("{*}updated")).astimezone(CHINA).date()
-        if today - timedelta(days=14) <= changed <= today:
-            return [event_record(
-                project.split("/")[0], "科技数码", url, changed.isoformat(),
-                f"{name} 更新至 {match[1]} 版",
-                f"{kind} {name} 的版本页于 {changed.month} 月 {changed.day} 日更新。可在项目官方页面查看变更说明和下载选项。")]
-    return []
 
 
 def safe_collect(source, today):
     try:
         kind = source[0]
-        if kind in SOFTWARE:
-            return kind, True, releases(kind, today)
-        if kind in ("forecast", "programmes"):
-            rows = forecast(today) if kind == "forecast" else programmes(today)
-            return kind, bool(rows), rows
         return collect(source, today)
-    except (OSError, HTTPError, URLError, ValueError, LookupError, TypeError, ET.ParseError) as error:
+    except (OSError, HTTPError, URLError, ValueError, LookupError, TypeError) as error:
         print(f"{source[0]}: {type(error).__name__}")
         return source[0], False, []
 
@@ -293,6 +283,10 @@ def scheduled_slot(now):
 def still_current(item, today):
     source = item["sources"][0]
     published = date.fromisoformat(source["published"][:10])
+    if source["url"] in EXPIRED and EXPIRED[source["url"]] < today:
+        return False
+    if item.get("valid_through", today.isoformat()) < today.isoformat():
+        return False
     if source["platform"] == "铁路 12306":
         dates = re.findall(r"(\d+) 月 (\d+) 日", item["title"])
         if not dates:
@@ -301,25 +295,65 @@ def still_current(item, today):
         end = date(published.year + (month < published.month), month, day)
         if end < today:
             return False
-    limit = 30 if item["category"] == "实习就业" else WINDOW_DAYS
+    limit = 30 if source["platform"] == "泉州市人力资源和社会保障局" else WINDOW_DAYS
     return today - timedelta(days=limit) <= published <= today
 
 
-def publish(slot, now):
+def reviewed_rows(today):
+    for publisher, url, published, valid_through, title, summary, facts in REVIEWED:
+        if published <= today.isoformat() <= valid_through:
+            item = event_record(publisher, PUBLISHERS[publisher], url, published, title, summary)
+            item["valid_through"] = valid_through
+            yield attach(item, facts)
+
+
+def restore_item(event):
+    source = event["sources"][0]
+    if source["platform"] not in PUBLISHERS:
+        return None
+    event["category"] = PUBLISHERS[source["platform"]]
+    return attach(event, CHECKED.get(source["url"]))
+
+
+def choose_top(events, today):
+    ranked = sorted(events, key=lambda event: (
+        today.isoformat() != event.get("valid_through"),
+        bool(event.get("carried")), not event.get("facts"),
+        -date.fromisoformat(event["last_seen"][:10]).toordinal(),
+    ))
+    picks = []
+    for event in balanced(ranked):
+        if not still_current(event, today):
+            continue
+        if sum(pick["sources"][0]["platform"] == event["sources"][0]["platform"] for pick in picks) >= 2:
+            continue
+        picks.append(event)
+        if len(picks) == 10:
+            break
+    return [item["id"] for item in picks]
+
+
+def publish(slot, now, refresh=True):
     today = now.date()
-    sources = [*SOURCES, ("forecast",), ("programmes",), *((name,) for name in SOFTWARE)]
-    with ThreadPoolExecutor(max_workers=5) as workers:
-        results = list(workers.map(lambda source: safe_collect(source, today), sources))
+    if refresh:
+        with ThreadPoolExecutor(max_workers=5) as workers:
+            results = list(workers.map(lambda source: safe_collect(source, today), SOURCES))
+    else:
+        results = []
     by_id = {item["id"]: item for _, _, rows in results for item in rows}
     available = [kind for kind, ok, _ in results if ok]
     failed = [kind for kind, ok, _ in results if not ok]
-    if not by_id:
-        sys.exit("No fresh source data. Keeping the last published edition.")
-    fallback = {publisher for kind, publisher, *_ in SOURCES if kind in failed}
+    if refresh and not available:
+        sys.exit("No source responses. Keeping the last published edition.")
+    fallback = {publisher for kind, publisher, *_ in SOURCES if kind in failed or not refresh}
     old_index = read(DATA / "index.json", {"editions": []})
     for event in read(DATA / "archive.json", []):
-        if event["sources"][0]["platform"] in fallback and still_current(event, today):
+        if (event["sources"][0]["platform"] in fallback
+                and restore_item(event) and still_current(event, today)):
             by_id.setdefault(event["id"], dict(event, carried=True))
+    for item in reviewed_rows(today):
+        by_id[item["id"]] = item
+    by_id = {key: item for key, item in by_id.items() if still_current(item, today)}
     ordered = sorted(by_id.values(), key=lambda e: e["sources"][0]["published"], reverse=True)
     by_notice = {}
     for event in ordered:
@@ -344,21 +378,21 @@ def publish(slot, now):
                 event["change"] = "updated"
     relative_path = f"editions/{issue_key}.json"
     ref = {"date": date_key, "slot": slot, "key": issue_key,
-           "file": relative_path, "updated_at": updated_at, "incomplete": bool(failed)}
-    picks = []
-    for event in events:
-        if sum(pick["category"] == event["category"] for pick in picks) < 3:
-            picks.append(event)
-        if len(picks) == 10:
-            break
-    edition = {**ref, "events": events, "top": [e["id"] for e in picks],
+           "file": relative_path, "updated_at": updated_at, "incomplete": bool(failed) or not refresh}
+    edition = {**ref, "events": events, "top": choose_top(events, today),
                "boards": {}, "has_noon": slot == "evening" and noon is not None,
                "sources_checked": len(available), "sources_unavailable": len(failed)}
     write(DATA / relative_path, edition)
     editions = sorted([ref, *previous], key=lambda entry: entry["key"], reverse=True)
     archive = {}
     for entry in editions:
-        for item in read(DATA / entry["file"], {"events": []})["events"]:
+        document = read(DATA / entry["file"], {"events": []})
+        items = [item for item in document["events"] if restore_item(item)]
+        if entry != ref:
+            document["events"] = items
+            document["top"] = choose_top(items, date.fromisoformat(entry["date"]))
+            write(DATA / entry["file"], document)
+        for item in items:
             archive.setdefault(item["id"], item)
     write(DATA / "archive.json", list(archive.values()))
     write(DATA / "status.json", {"ok": True, "at": updated_at, "count": len(events)})
@@ -373,7 +407,7 @@ def publish(slot, now):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("slot", choices=["noon", "evening", "schedule"])
+    parser.add_argument("slot", choices=["noon", "evening", "schedule", "restore"])
     requested = parser.parse_args().slot
     now = datetime.now(CHINA)
     slot = scheduled_slot(now) if requested == "schedule" else requested
@@ -384,7 +418,11 @@ if __name__ == "__main__":
                 if ref["updated_at"][-5:] >= due and not ref.get("incomplete"):
                     slot = None
                 break
-    if slot:
+    if requested == "restore":
+        current = read(DATA / "index.json", {"editions": []})["editions"][0]
+        issue_time = datetime.fromisoformat(current["updated_at"]).replace(tzinfo=CHINA)
+        publish(current["slot"], issue_time, refresh=False)
+    elif slot:
         publish(slot, now)
         print("publish=yes")
     else:

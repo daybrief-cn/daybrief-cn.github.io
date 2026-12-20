@@ -285,7 +285,7 @@ function acceptPrefs(){
 }
 function homeTabs(view, count, matched){
  const entries=[[(matched?'为我选 ':'精选 ')+count,issuePath(),view===''||view==='original'],
-  ...(day.slot==='evening'&&day.has_noon?[['午后变化',issuePath('home',{view:'diff'}),view==='diff']]:[]),
+  ['上次以后',issuePath('home',{view:'since'}),view==='since'||view==='diff'],
   ['<span class="related-name"><span>与我</span>相关</span>',issuePath('home',{view:'mine'}),view==='mine']];
  const densityControl='<div class="switch density" data-mode="'+(titlesOnly?'titles':'summary')+'" aria-label="阅读方式">'+[false,true].map(value=>'<button data-density="'+(value?'titles':'summary')+'" aria-pressed="'+(titlesOnly===value)+'">'+(value?'标题':'摘要')+'</button>').join('')+'</div>';
  return '<div class="home-tabs">'+switchLinks(entries,'topics')+'<div class="home-controls"><button class="tune" data-act="prefs" aria-label="调整阅读偏好" title="调整阅读偏好">'+icon('prefs')+'<span>定制简报</span></button>'+ (view==='since'?'':densityControl)+'</div></div>';
@@ -330,7 +330,7 @@ function home(){
   '<a href="https://www.gov.cn/" target="_blank" rel="noopener noreferrer">中国政府网 ↗</a>'+
   '<a href="https://www.81.cn/" target="_blank" rel="noopener noreferrer">中国军网 ↗</a></nav>':'';
  return '<div class="briefing '+(titlesOnly?'titles':'summaries')+'">'+heading+note+homeTabs(view,picked.length,related.length)+outlets+extra+
-  (view==='since'?changesHTML()+issueProgress():groups)+tail+'</div>';
+  (view==='since'?(changesHTML()+issueProgress()||empty('暂无关注事项有新进展。')):groups)+tail+'</div>';
 }
 // Respect editorial spaces first. On unspaced Chinese titles prefer word boundaries
 // without inserting visible characters into links, search keys or copied headlines.
@@ -458,14 +458,25 @@ function issueProgress(){
   return '<section class="progress news-sheet"><h2><a href="'+detailLink(e)+'">'+headline(e.title)+icon('next')+'</a></h2>'+timelineMarkup(e.steps,e.title)+'</section>';
   }).join('')+'</section>':'';
 }
+const categorySymbols={'全部':'grid','时政大事':'building','军事':'shield','社会热点':'people','科技与AI':'chip','财经':'chart','国家政策':'paper','娱乐':'film','浙江本地':'bridge'};
+const categorySources={
+ '时政大事':[['中国政府网','https://www.gov.cn/'],['央视网','https://news.cctv.com/']],
+ '军事':[['中国军网','https://www.81.cn/']],
+ '科技与AI':[['新华网科技','https://www.news.cn/tech/']],
+ '国家政策':[['中国政府网政策','https://www.gov.cn/zhengce/']],
+ '娱乐':[['央视网文娱','https://ent.cctv.com/']]
+};
 function categoryPanel(){
  const guides=query.get('view')==='notices';
  const rows=guides?notices.filter(e=>!e.ended):day.events;
- const topics=['全部',...new Set(rows.map(item=>item.category))];
+ const topics=guides?['全部',...new Set(rows.map(item=>item.category))]:Object.keys(categorySymbols);
  const selected=topics.includes(query.get('cat'))?query.get('cat'):'全部';
- const tabs=topics.map(name=>'<a '+(selected===name?'aria-current="true" ':'')+'href="'+issuePath('grid',{cat:name,...(guides?{view:'notices'}:{})})+'">'+esc(name)+'</a>');
- const views=switchLinks([['本期动态',issuePath('grid'),!guides],['办事指南',issuePath('grid',{view:'notices'}),guides]]);
- return heading('分类','city')+'<div class="category-nav">'+views+'<div class="filters sections">'+tabs.join('')+'</div></div><div id="category-results">'+listing(rows.filter(e=>selected==='全部'||selected===e.category),true)+'</div>';
+ const tabs=topics.map(name=>'<a '+(selected===name?'aria-current="true" ':'')+'href="'+issuePath('grid',{cat:name,...(guides?{view:'notices'}:{})})+'">'+(guides?'':icon(categorySymbols[name]))+esc(name)+'</a>');
+ const views=switchLinks([['分类浏览',issuePath('grid'),!guides],['办事通知',issuePath('grid',{view:'notices'}),guides]]);
+ const filtered=rows.filter(e=>selected==='全部'||selected===e.category);
+ const links=(guides?[]:categorySources[selected]||[]).map(([platform,url])=>src({platform,url})).join('');
+ const content=filtered.length?listing(filtered,true):'<section class="news-sheet category-empty">'+empty('本期暂无可公开收录的内容。')+links+'</section>';
+ return heading('分类','city')+'<div class="category-nav">'+views+'<div class="filters sections">'+tabs.join('')+'</div></div><div id="category-results">'+content+'</div>';
 }
 function searchPanel(){
  const term=query.get('q')||'';
@@ -576,6 +587,11 @@ function articleCopy(e,doc){
  const date=String(s.published||'').slice(0,16);
  const meta='<div class="detail-meta"><div class="by"><span>'+esc(e.category)+'</span><span>'+esc(s.platform)+(doc?'原文':'')+'</span>'+(date?'<time>'+esc(date)+'</time>':'')+'</div>'+originalLink(s,doc?.video)+'</div>';
  const opening=meta+'<h1 tabindex="-1">'+headline(title)+'</h1>';
+ if(e.facts?.length){
+  const rows=e.facts.map(row=>'<div><dt>'+esc(row.label)+'</dt><dd>'+esc(row.text)+'</dd></div>').join('');
+  return opening+(e.summary?'<p class="reading-intro">'+esc(e.summary)+'</p>':'')+
+   '<div class="article-prose brief-copy"><h2>原文关键信息</h2><dl class="article-facts">'+rows+'</dl></div>';
+ }
  if(doc){
   const intro=e.readingNote||(e.ai&&e.deck&&e.deck!==e.summary?e.deck:'');
   const short=doc.blocks.filter(b=>b.kind==='text').map(b=>b.text).join('').length<160;
@@ -592,7 +608,7 @@ function articleCopy(e,doc){
  const lines=evidence.length?evidence:[abstract].filter(Boolean);
  const onDemand=canReadHere(e)&&day.events.some(row=>row.id===e.id&&row.sources[0].url===s.url);
  const unavailable=!onDemand&&!lines.length&&!extra?'<p class="read-status">本页仅收录标题，请点「打开官网」查看报道。</p>':'';
- const label=e.id.startsWith('public-')?'简报要点':evidence.length?'报道梳理':e.ai?'AI 摘要':e.reviewed?'编辑整理':'来源摘录';
+ const label=e.id.startsWith('public-')?'公告概览':evidence.length?'报道梳理':e.ai?'AI 摘要':e.reviewed?'编辑整理':'来源摘录';
  const attribution=s.platform.startsWith('香港')?'<p class="original">数据来源为香港政府资料一线通，相关知识产权归香港特区政府及'+esc(s.platform)+'所有。</p>':'';
  return opening+unavailable+(boardOnly(e)?'<p class="notice">平台内容，可能含个人观点或未经核实的说法。</p>':'')+
   (lines.length?'<div class="article-prose brief-copy"><h2>'+label+'</h2>'+lines.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>':'')+
@@ -613,7 +629,7 @@ function editionGuide(e){
  return '<nav class="edition-guide news-sheet" aria-label="本期必读"><div>'+art('noon')+'<strong>'+label(day.slot)+'简报</strong><span>'+esc(editionDate(day.date))+'</span></div><ol>'+links.join('')+'</ol></nav>'+forward;
 }
 function detail(e){
- if(!e)return empty('这条内容已不在本期，试试搜索近五天。');
+ if(!e)return '<section class="news-sheet category-empty">'+empty('这条内容已不在简报中。')+'<a href="'+url('home')+'">看最新简报'+icon('next')+'</a></section>';
  const steps=day.progress?.find(r=>r.id===e.id)?.steps||eventSteps(e);
  const fav=saved.some(x=>x.id===e.id&&x.date===day.date);
  const guide=editionGuide(e);
