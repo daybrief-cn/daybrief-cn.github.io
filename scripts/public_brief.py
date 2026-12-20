@@ -1,4 +1,4 @@
-"""Build DayBrief editions from first-party public service notices."""
+"""Build public articles and a separate public-service shelf."""
 
 import argparse
 import hashlib
@@ -15,6 +15,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 from article_facts import CHECKED, EXPIRED, attach, extract
+from open_stories import FEEDS, CREDITS, collect_stories, valid_story
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -93,7 +94,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def fetch(url, limit=1_000_000):
-    request = Request(url, headers={"User-Agent": AGENT})
+    request = Request(url, headers={"User-Agent": AGENT + "/1.0 (+https://github.com/lidangyao2005/daybrief/issues)"})
     with build_opener(NoRedirect()).open(request, timeout=12) as response:
         content = response.read(limit + 1)
         if len(content) > limit:
@@ -244,6 +245,8 @@ def collect(source, today):
 
 
 def safe_collect(source, today):
+    if isinstance(source, str) and source in FEEDS:
+        return collect_stories(source, today, fetch, event_record)
     try:
         kind = source[0]
         return collect(source, today)
@@ -308,6 +311,8 @@ def reviewed_rows(today):
 
 
 def restore_item(event):
+    if event.get("story"):
+        return event if valid_story(event) else None
     source = event["sources"][0]
     if source["platform"] not in PUBLISHERS:
         return None
@@ -317,6 +322,19 @@ def restore_item(event):
 
 
 def choose_top(events, today):
+    stories = [e for e in events if valid_story(e) and still_current(e, today)]
+    if stories:
+        stories.sort(key=lambda e: (bool(e.get("carried")), -date.fromisoformat(e["last_seen"]).toordinal()))
+        picked = []
+        counts = {}
+        for event in balanced(stories):
+            kind = event["story"]
+            if counts.get(kind, 0) >= 3:
+                continue
+            counts[kind] = counts.get(kind, 0) + 1
+            picked.append(event["id"])
+        return picked[:10]
+    # Preserve earlier service-only issues as historical editions.
     ranked = sorted(events, key=lambda event: (
         today.isoformat() != event.get("valid_through"),
         bool(event.get("carried")), not event.get("facts"),
@@ -338,7 +356,7 @@ def publish(slot, now, refresh=True):
     today = now.date()
     if refresh:
         with ThreadPoolExecutor(max_workers=5) as workers:
-            results = list(workers.map(lambda source: safe_collect(source, today), SOURCES))
+            results = list(workers.map(lambda source: safe_collect(source, today), (*FEEDS, *SOURCES)))
     else:
         results = []
     by_id = {item["id"]: item for _, _, rows in results for item in rows}
@@ -347,6 +365,7 @@ def publish(slot, now, refresh=True):
     if refresh and not available:
         sys.exit("No source responses. Keeping the last published edition.")
     fallback = {publisher for kind, publisher, *_ in SOURCES if kind in failed or not refresh}
+    fallback.update(pub for kind, (pub, _) in CREDITS.items() if kind in failed or not refresh)
     old_index = read(DATA / "index.json", {"editions": []})
     for event in read(DATA / "archive.json", []):
         if (event["sources"][0]["platform"] in fallback
@@ -360,8 +379,8 @@ def publish(slot, now, refresh=True):
     for event in ordered:
         by_notice.setdefault((event["title"], event["sources"][0]["platform"]), event)
     events = balanced(list(by_notice.values()))
-    if len(events) < 3 or len({item["category"] for item in events}) < 2:
-        sys.exit("Too few approved sources. Keeping the last published edition.")
+    if refresh and not any(valid_story(e) and not e.get('carried') for e in events):
+        sys.exit("No current articles. Keeping the last published edition.")
     date_key = today.isoformat()
     issue_key = f"{date_key}-{0 if slot == 'noon' else 1}"
     updated_at = now.strftime("%Y-%m-%d %H:%M")
@@ -375,7 +394,7 @@ def publish(slot, now, refresh=True):
         for event in events:
             old = before.get(event["id"])
             event["change"] = "new" if not old else "unchanged"
-            if old and old["title"] != event["title"]:
+            if old and any(old.get(k) != event.get(k) for k in ("title", "summary", "briefing")):
                 event["change"] = "updated"
     relative_path = f"editions/{issue_key}.json"
     ref = {"date": date_key, "slot": slot, "key": issue_key,

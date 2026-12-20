@@ -20,6 +20,9 @@ const categories = new Map([
  ['sport','体育赛事'],['river','交通出行'],['landscape','国际 军事 突发']
 ].flatMap(([name,keys])=>keys.split(' ').map(key=>[key,name])));
 function choose(e){
+ if(e.story==='football')return 'sport';
+ if(e.story==='screen')return 'theater';
+ if(e.story==='space')return 'landscape';
  const title=[e.title,e.original].filter(Boolean).join(' ').replace(/\s/g,'');
  const detail=[e.deck,e.summary,e.scope].filter(Boolean).join(' ');
  if(/(?:地震|震区|救灾|物资|防灾).{0,10}(?:科普|谣言|演练)|防灾演练|应急演练/.test(title))return 'landscape';
