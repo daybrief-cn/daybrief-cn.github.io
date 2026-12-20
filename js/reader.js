@@ -246,7 +246,7 @@ function themeIcon(){
 }
 function shell(){
  const [theme,nextTheme]=themeLabel();
- const brand='<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 15a8 8 0 1 1 16 0H8Z M6 17h20v3H6zm0 5h13v3H6z" fill="var(--paper)"/></svg><span>每日简报</span></div>';
+ const brand='<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 15a8 8 0 1 1 16 0H8Z M6 17h20v3H6zm0 5h13v3H6z" fill="var(--paper)"/></svg><span>每日热点</span></div>';
  const edition=day.date&&['home','grid','rank'].includes(page)?'<button class="compact-issue" data-act="issues" aria-haspopup="dialog" aria-label="切换简报">'+art(day.slot)+'<span>'+esc(day.date.slice(5).split('-').map(Number).join('/'))+' '+(day.slot==='noon'?'午报':'晚报')+'</span>'+icon('down')+'</button>':'';
  const back=page==='search'?'<button class="top-back" data-act="back">'+icon('back')+(history.state?.fromPage && history.state.fromPage!=='home'?'返回':'返回简报')+'</button>':'';
  $('#app').dataset.edition=day.slot||'noon';
@@ -261,8 +261,8 @@ function showPrefs(){
  const chips=(list,kind,selected)=>'<div class="choice-group">'+list.map(t=>'<label><input type="checkbox" name="'+kind+'" value="'+esc(t)+'" '+(selected.includes(t)?'checked':'')+'><span>'+icon('check')+esc(t)+'</span></label>').join('')+'</div>';
  $('#choices').innerHTML='<div class="profile-fields"><label>常住城市<input type="text" id="city" autocomplete="off" maxlength="16" placeholder="选填，如杭州" value="'+esc(prefs.city)+'"></label>'+
  '<label>关注关键词<input type="text" id="keyword" autocomplete="off" maxlength="24" placeholder="如火车票、会计" value="'+esc(prefs.keyword)+'"></label></div>'+
- '<h3>最近在忙什么？<small>合计最多 3 项</small></h3>'+chips(Brief.topics.filter(t=>!Brief.interests.includes(t)&&notices.some(e=>e.topics.includes(t))),'topic',prefs.topics)+
- '<h3>闲下来想看什么？</h3>'+chips(Brief.interests.filter(t=>notices.some(e=>e.topics.includes(t))),'topic',prefs.topics)+
+   '<h3>最近在忙什么？<small>合计最多 3 项</small></h3>'+chips(Brief.topics.filter(t=>!Brief.interests.includes(t)),'topic',prefs.topics)+
+   '<h3>闲下来想看什么？</h3>'+chips(Brief.interests,'topic',prefs.topics)+
  '<details><summary>身份参考'+(prefs.people.length?' · 已选 '+prefs.people.length:' · 可选')+'</summary>'+chips(names,'role',prefs.people)+'</details>';
  $('#prefs-message').textContent='';
  $('#prefs').showModal();
@@ -284,14 +284,14 @@ function acceptPrefs(){
  localNotice(Brief.labels(prefs).length?'已按偏好调整首页':'已恢复公共简报');
 }
 function homeTabs(view, count, matched){
- const entries=[[(matched?'为我选 ':'精选 ')+count,issuePath(),view===''||view==='original'],
+ const entries=[[matched?'为我选 '+count:count===10?'今日十条':'精选 '+count,issuePath(),view===''||view==='original'],
   ['上次以后',issuePath('home',{view:'since'}),view==='since'||view==='diff'],
   ['<span class="related-name"><span>与我</span>相关</span>',issuePath('home',{view:'mine'}),view==='mine']];
  const densityControl='<div class="switch density" data-mode="'+(titlesOnly?'titles':'summary')+'" aria-label="阅读方式">'+[false,true].map(value=>'<button data-density="'+(value?'titles':'summary')+'" aria-pressed="'+(titlesOnly===value)+'">'+(value?'标题':'摘要')+'</button>').join('')+'</div>';
  return '<div class="home-tabs">'+switchLinks(entries,'topics')+'<div class="home-controls"><button class="tune" data-act="prefs" aria-label="调整阅读偏好" title="调整阅读偏好">'+icon('prefs')+'<span>定制简报</span></button>'+ (view==='since'?'':densityControl)+'</div></div>';
 }
 function stories(){
- return day.events.some(e=>e.story)?day.events.filter(e=>e.story):day.events;
+ return day.events.filter(e=>e.hot_topic||e.story);
 }
 function selection(){
  const top=topStories();
@@ -299,12 +299,11 @@ function selection(){
  const readings=stories();
  const result=Brief.select(top,readings,latest?notices.filter(e=>!isFollowed(e.id)?.done):[],prefs,
   latest?unreadChanges().map(x=>x.e).filter(e=>e.notice||day.events.some(item=>item.id===e.id)):[]);
- if(top.some(e=>e.story)){
-  const count=new Map();
-  result.picked=[...new Set([...result.picked,...top])].filter(e=>{
-   if(!e.story)return false;
-   count.set(e.story,(count.get(e.story)||0)+1);
-   return count.get(e.story)<=3;
+ if(top.some(e=>e.hot_topic)){
+  const seen=new Set();
+  result.picked=[...result.picked,...top].filter(e=>{
+   if((!e.hot_topic&&!e.story)||seen.has(e.id))return false;
+   seen.add(e.id);return true;
   }).slice(0,10);
  }
  if(demo||!Brief.labels(prefs).length){
@@ -475,16 +474,27 @@ function categoryPanel(){
  const ranks=page==='rank',guides=!ranks&&query.get('view')==='notices';
  const views=switchLinks([['分类浏览',issuePath('grid'),!guides&&!ranks],['办事通知',issuePath('grid',{view:'notices'}),guides],['平台热榜',issuePath('rank'),ranks]],'category-tabs');
  const head=heading('分类','city')+'<div class="category-nav">'+views;
- if(ranks)return head+'</div><section id="category-results"><h2 class="rubric">打开平台实时榜单</h2><div class="news-sheet">'+
-  platformRanks.map(([name,link])=>'<a class="settings-row" href="'+link+'" target="_blank" rel="noopener noreferrer"><span>'+name+'热榜</span>'+icon('arrow')+'</a>').join('')+'</div></section>';
- const service=day.events.filter(e=>!e.story);
+ if(ranks){
+  const selected=platformRanks.some(([name])=>name===query.get('cat'))?query.get('cat'):platformRanks[0][0];
+  const original=platformRanks.find(([name])=>name===selected)[1];
+  const entries=(day.boards?.[selected]||[]).filter(s=>/^https?:\/\//i.test(s.url||''));
+  const menu=platformRanks.map(([name])=>'<a '+(name===selected?'aria-current="true" ':'')+'href="'+issuePath('rank',{cat:name})+'">'+esc(name)+'</a>').join('');
+  const stamp=entries[0]?.captured_at||day.updated_at;
+  const title=selected+' · '+entries.length+' 条'+(entries.length&&stamp?' · 收录 '+stamp.slice(11,16):'');
+  const list=entries.length?'<div class="news-sheet">'+entries.map((row,i)=>'<div class="board-row"><span class="num">'+(row.rank||i+1)+'</span><a href="'+esc(row.url)+'" target="_blank" rel="noopener noreferrer">'+esc(row.title)+icon('arrow')+'</a></div>').join('')+'</div>':empty('本期暂未获取 '+selected+' 热榜。');
+  return head+'<div class="filters platforms">'+menu+'</div></div><section id="category-results"><h2 class="rubric">'+esc(title)+'</h2>'+list+'<a class="load" href="'+original+'" target="_blank" rel="noopener noreferrer">查看平台实时榜单 '+icon('arrow')+'</a></section>';
+ }
+ const service=day.events.filter(e=>!e.story&&!e.hot_topic);
  const rows=guides?[...service,...notices.filter(e=>!e.ended&&!service.some(r=>r.sources[0].url===e.sources[0].url))]:stories();
  const topics=guides?['全部',...new Set(rows.map(item=>item.category))]:Object.keys(categorySymbols);
  const selected=topics.includes(query.get('cat'))?query.get('cat'):'全部';
  const tabs=topics.map(name=>'<a '+(selected===name?'aria-current="true" ':'')+'href="'+issuePath('grid',{cat:name,...(guides?{view:'notices'}:{})})+'">'+(guides?'':icon(categorySymbols[name]))+esc(name)+'</a>');
- const filtered=rows.filter(e=>selected==='全部'||selected===e.category);
- const content=filtered.length?listing(filtered,true):'<section class="news-sheet category-empty">'+empty('本期暂无该分类的文章。')+'</section>';
- return head+'<div class="filters sections">'+tabs.join('')+'</div></div><div id="category-results">'+content+'</div>';
+ const ordered=guides?rows:[...topStories().filter(e=>e.hot_topic||e.story),...rows.filter(e=>!day.top.includes(e.id))];
+ const filtered=ordered.filter(e=>selected==='全部'||selected===e.category);
+ const limit=Math.max(10,Math.min(filtered.length,Number.parseInt(query.get('n'),10)||10));
+ const content=filtered.length?listing(filtered.slice(0,limit),guides):'<section class="news-sheet category-empty">'+empty('本期暂无该分类的文章。')+'</section>';
+ const more=filtered.length>limit?'<a class="load" data-append href="'+issuePath('grid',{cat:selected,n:limit+10,...(guides?{view:'notices'}:{})})+'">加载更多 '+icon('down')+'</a>':'';
+ return head+'<div class="filters sections">'+tabs.join('')+'</div></div><div id="category-results"><h2 class="rubric">'+esc(selected)+' · '+filtered.length+' 件事</h2>'+content+more+'</div>';
 }
 function searchPanel(){
  const term=query.get('q')||'';
@@ -593,8 +603,11 @@ function reportHTML(doc,source){
 function articleCopy(e,doc){
  const s=e.sources?.[0]||{},title=doc?.title||e.title;
  const date=String(s.published||'').slice(0,16);
- const meta='<div class="detail-meta"><div class="by"><span>'+esc(e.category)+'</span><span>'+esc(s.platform)+(doc?'原文':'')+'</span>'+(date?'<time>'+esc(date)+'</time>':'')+'</div>'+originalLink(s,doc?.video,e.story)+'</div>';
+ const meta='<div class="detail-meta"><div class="by"><span>'+esc(e.category)+'</span><span>'+esc(s.platform)+(doc?'原文':'')+'</span>'+(date?'<time>'+esc(date)+'</time>':'')+'</div>'+originalLink(s,doc?.video,e.story||e.hot_topic)+'</div>';
  const opening=meta+'<h1 tabindex="-1">'+headline(title)+'</h1>';
+ if(e.hot_topic){
+  return opening+'<div class="article-prose brief-copy"><h2>平台热榜收录</h2><p>'+esc(e.summary)+'</p><p>收录时间 '+esc(e.captured_at)+'。热榜反映关注度，话题中的说法请到原平台核实。</p></div>';
+ }
  if(e.story&&e.briefing?.length){
   const paragraphs=e.briefing.slice(0,e.story==='space'?undefined:-1);
   const credit=e.story==='screen'?'<p class="original">热度来自中文维基百科浏览量统计。背景节选自<a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">词条贡献者</a>撰写的导言，已转为简体，按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a> 共享。</p>':
@@ -789,11 +802,11 @@ async function render(){
   current=ref;day=data;page=mode;query=q;archive=rows;channel=item;documentView=null;
   showPage();
   if(page==='detail'&&item)readArticle(item,run);
-  document.title=(page==='detail'&&item?item.title:$('.stage h1')?.textContent||'简报')+' · 每日简报';
+  document.title=(page==='detail'&&item?item.title:$('.stage h1')?.textContent||'简报')+' · 每日热点';
  }catch(err){
   if(run!==revision)return;
   console.warn('无法打开简报',err.name);
-  $('#app').innerHTML='<main class="unavailable"><h1>每日简报</h1><p>暂时无法打开简报。</p><button data-act="retry">重试</button> <a href="#page=search">搜索指南</a></main>';
+  $('#app').innerHTML='<main class="unavailable"><h1>每日热点</h1><p>暂时无法打开简报。</p><button data-act="retry">重试</button> <a href="#page=search">搜索指南</a></main>';
  }
 }
 function sessionRead(k){try{return sessionStorage.getItem(k)||''}catch{return ''}}
@@ -1137,5 +1150,5 @@ document.addEventListener('visibilitychange',()=>{
  if(!offline&&location.protocol!=='file:'&&!document.hidden&&current&&page==='home'&&!$('#prefs').open&&!$('#picker').open){remember();refresh()}
 });
 if(location.protocol==='file:'&&!offline){
- $('#app').innerHTML='<main class="unavailable"><h1>每日简报</h1><p>请双击项目里的 start.bat 启动每日简报。</p><a href="http://127.0.0.1:8765/">打开本机简报</a></main>';
+ $('#app').innerHTML='<main class="unavailable"><h1>每日热点</h1><p>请双击项目里的 start.bat 启动每日热点。</p><a href="http://127.0.0.1:8765/">打开本机简报</a></main>';
 }else refresh();

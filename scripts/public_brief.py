@@ -16,6 +16,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 from article_facts import CHECKED, EXPIRED, attach, extract
 from open_stories import FEEDS, CREDITS, collect_stories, valid_story
+from hot_topics import PLATFORMS, clean_boards, collect as collect_hot_boards, topic_events, valid_topic, select_topics
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -284,6 +285,8 @@ def scheduled_slot(now):
 
 
 def still_current(item, today):
+    if valid_topic(item):
+        return item.get("captured_at", "")[:10] == today.isoformat()
     source = item["sources"][0]
     published = date.fromisoformat(source["published"][:10])
     if source["url"] in EXPIRED and EXPIRED[source["url"]] < today:
@@ -311,6 +314,8 @@ def reviewed_rows(today):
 
 
 def restore_item(event):
+    if event.get("hot_topic"):
+        return event if valid_topic(event) else None
     if event.get("story"):
         return event if valid_story(event) else None
     source = event["sources"][0]
@@ -322,6 +327,9 @@ def restore_item(event):
 
 
 def choose_top(events, today):
+    topics = select_topics([e for e in events if still_current(e, today)])
+    if topics:
+        return topics
     stories = [e for e in events if valid_story(e) and still_current(e, today)]
     if stories:
         stories.sort(key=lambda e: (bool(e.get("carried")), -date.fromisoformat(e["last_seen"]).toordinal()))
@@ -352,8 +360,34 @@ def choose_top(events, today):
     return [item["id"] for item in picks]
 
 
-def publish(slot, now, refresh=True):
+def publish(slot, now, refresh=True, snapshot=None):
     today = now.date()
+    updated_at = now.strftime("%Y-%m-%d %H:%M")
+    old_index = read(DATA / "index.json", {"editions": []})
+    if snapshot is not None:
+        if snapshot["date"] != today.isoformat() or snapshot["slot"] != slot:
+            raise ValueError("Hot board snapshot must match the current date and slot")
+        boards = clean_boards(snapshot["boards"], snapshot["updated_at"])
+    elif refresh:
+        boards = collect_hot_boards(updated_at, DATA.parent/"boards-api")
+        if not boards:
+            sys.exit("No live platform responses. Keeping the previous edition.")
+    else:
+        boards = {}
+    # Retain today's last successful snapshot per platform if a request failed.
+    # Each entry carries its actual capture time, independent of edition time.
+    for ref in old_index["editions"]:
+        if ref["date"] != today.isoformat():
+            continue
+        previous_boards = read(DATA / ref["file"], {}).get("boards", {})
+        for name, rows in clean_boards(previous_boards, ref["updated_at"]).items():
+            if name not in boards:
+                boards[name] = rows
+    platform_count = len(boards)
+    hot_events = topic_events(boards, event_record)
+    if refresh or snapshot is not None:
+        if len(select_topics(hot_events)) != 10:
+            sys.exit("Fewer than ten current hot topics. Keeping the previous edition.")
     if refresh:
         with ThreadPoolExecutor(max_workers=5) as workers:
             results = list(workers.map(lambda source: safe_collect(source, today), (*FEEDS, *SOURCES)))
@@ -362,28 +396,23 @@ def publish(slot, now, refresh=True):
     by_id = {item["id"]: item for _, _, rows in results for item in rows}
     available = [kind for kind, ok, _ in results if ok]
     failed = [kind for kind, ok, _ in results if not ok]
-    if refresh and not available:
-        sys.exit("No source responses. Keeping the last published edition.")
     fallback = {publisher for kind, publisher, *_ in SOURCES if kind in failed or not refresh}
     fallback.update(pub for kind, (pub, _) in CREDITS.items() if kind in failed or not refresh)
-    old_index = read(DATA / "index.json", {"editions": []})
     for event in read(DATA / "archive.json", []):
         if (event["sources"][0]["platform"] in fallback
                 and restore_item(event) and still_current(event, today)):
             by_id.setdefault(event["id"], dict(event, carried=True))
     for item in reviewed_rows(today):
         by_id[item["id"]] = item
+    by_id.update({item["id"]:item for item in hot_events})
     by_id = {key: item for key, item in by_id.items() if still_current(item, today)}
-    ordered = sorted(by_id.values(), key=lambda e: e["sources"][0]["published"], reverse=True)
+    ordered = sorted(by_id.values(), key=lambda e: e["sources"][0].get("published", e.get("captured_at","")), reverse=True)
     by_notice = {}
     for event in ordered:
         by_notice.setdefault((event["title"], event["sources"][0]["platform"]), event)
     events = balanced(list(by_notice.values()))
-    if refresh and not any(valid_story(e) and not e.get('carried') for e in events):
-        sys.exit("No current articles. Keeping the last published edition.")
     date_key = today.isoformat()
     issue_key = f"{date_key}-{0 if slot == 'noon' else 1}"
-    updated_at = now.strftime("%Y-%m-%d %H:%M")
     cutoff = (today - timedelta(days=4)).isoformat()
     previous = [ref for ref in old_index["editions"]
                 if ref["file"].startswith("editions/") and ref["date"] >= cutoff and ref["key"] != issue_key]
@@ -398,9 +427,13 @@ def publish(slot, now, refresh=True):
                 event["change"] = "updated"
     relative_path = f"editions/{issue_key}.json"
     ref = {"date": date_key, "slot": slot, "key": issue_key,
-           "file": relative_path, "updated_at": updated_at, "incomplete": bool(failed) or not refresh}
+           "file": relative_path, "updated_at": updated_at,
+           "incomplete": platform_count != len(PLATFORMS) or any(
+               rows[0]["captured_at"][:10] != today.isoformat()
+               or rows[0]["captured_at"][-5:] < ("11:35" if slot=="noon" else "19:55")
+               for rows in boards.values())}
     edition = {**ref, "events": events, "top": choose_top(events, today),
-               "boards": {}, "has_noon": slot == "evening" and noon is not None,
+               "boards": boards, "has_noon": slot == "evening" and noon is not None,
                "sources_checked": len(available), "sources_unavailable": len(failed)}
     write(DATA / relative_path, edition)
     editions = sorted([ref, *previous], key=lambda entry: entry["key"], reverse=True)
@@ -415,20 +448,25 @@ def publish(slot, now, refresh=True):
         for item in items:
             archive.setdefault(item["id"], item)
     write(DATA / "archive.json", list(archive.values()))
-    write(DATA / "status.json", {"ok": True, "at": updated_at, "count": len(events)})
+    write(DATA / "status.json", {"ok": True, "at": updated_at, "count": len(edition["top"]),
+                                 "platforms": {name:len(rows) for name,rows in boards.items()}})
     write(DATA / "index.json", {"days": list(dict.fromkeys(e["date"] for e in editions)),
                               "archive": "archive.json", "editions": editions})
     active = {e["file"] for e in editions}
     for path in (DATA / "editions").glob("????-??-??-[01].json"):
         if f"editions/{path.name}" not in active:
             path.unlink()
-    print(f"{issue_key}: {len(events)} public items. Read {', '.join(available)}. Unavailable {', '.join(failed) or 'none'}.")
+    print(f"{issue_key}: {len(events)} public items, {len(edition['top'])} selected. Boards: "
+          + ", ".join(f"{name}={len(rows)}" for name,rows in boards.items())
+          + f". Read {', '.join(available)}. Unavailable {', '.join(failed) or 'none'}.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("slot", choices=["noon", "evening", "schedule", "restore"])
-    requested = parser.parse_args().slot
+    parser.add_argument("--board-snapshot", type=Path, help="Seed the current issue from a verified current-day snapshot")
+    args = parser.parse_args()
+    requested = args.slot
     now = datetime.now(CHINA)
     slot = scheduled_slot(now) if requested == "schedule" else requested
     if requested == "schedule" and slot:
@@ -443,7 +481,8 @@ if __name__ == "__main__":
         issue_time = datetime.fromisoformat(current["updated_at"]).replace(tzinfo=CHINA)
         publish(current["slot"], issue_time, refresh=False)
     elif slot:
-        publish(slot, now)
+        publish(slot, now, refresh=args.board_snapshot is None,
+                snapshot=read(args.board_snapshot, {}) if args.board_snapshot else None)
         print("publish=yes")
     else:
         print("publish=no")

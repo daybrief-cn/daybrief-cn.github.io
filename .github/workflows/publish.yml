@@ -30,7 +30,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
       publish: ${{ steps.collect.outputs.publish }}
     steps:
@@ -38,6 +38,24 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: github.event_name != 'push'
+        with:
+          node-version: '22'
+      - uses: actions/checkout@v4
+        if: github.event_name != 'push'
+        with:
+          repository: imsyy/DailyHotApi
+          ref: d634267ac3407cd43f5f6f9397bef43279296c97
+          path: boards-api
+          persist-credentials: false
+      - name: Build the platform collector
+        if: github.event_name != 'push'
+        run: |
+          cp scripts/package-lock.json boards-api/
+          cd boards-api
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
       - name: Refresh the public edition
         id: collect
         env:

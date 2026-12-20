@@ -78,7 +78,7 @@ const Brief = (() => {
  }
  function usable(e){
   return !!(e.title && (e.deck||e.summary) && validURL(e.sources?.[0]?.url)
-    && (e.notice||e.id?.startsWith('public-')||['央视网','新华网','中国军网','中国政府网'].includes(e.sources[0].platform)));
+    && (e.notice||e.id?.startsWith('public-')));
  }
  function select(top,events,notices,p,updates=[]){
   const all=[...notices.filter(e=>!e.ended),...events].filter(usable);
