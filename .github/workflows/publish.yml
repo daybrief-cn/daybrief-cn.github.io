@@ -1,0 +1,112 @@
+name: Publish DayBrief
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Edition to fetch and publish'
+        type: choice
+        options: [noon, evening]
+        default: evening
+  schedule:
+    # Beijing time 11:35 and 19:55, with catch-up attempts for missing or partial editions.
+    - cron: '35,52 3 * * *'
+    - cron: '14,38 4 * * *'
+    - cron: '55 11 * * *'
+    - cron: '22,47 12 * * *'
+    - cron: '20 13 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daybrief-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      publish: ${{ steps.collect.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Refresh the public edition
+        id: collect
+        env:
+          EVENT: ${{ github.event_name }}
+          EDITION: ${{ inputs.edition }}
+        run: |
+          if [ "$EVENT" = 'push' ]; then
+            echo 'publish=yes' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" = 'schedule' ]; then EDITION=schedule; fi
+          set -o pipefail
+          python3 -B scripts/public_brief.py "$EDITION" | tee "$RUNNER_TEMP/edition.log"
+          grep -E '^publish=(yes|no)$' "$RUNNER_TEMP/edition.log" >> "$GITHUB_OUTPUT"
+      - name: Package only the public site
+        if: steps.collect.outputs.publish == 'yes'
+        run: |
+          mkdir _site
+          cp .nojekyll index.html detail.html archive.html category.html _site/
+          cp -r assets css js _site/
+          mkdir -p _site/data/editions
+          cp data/{archive,corrections,editorial,index,notices,status}.json _site/data/
+          cp data/editions/????-??-??-[01].json _site/data/editions/
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.collect.outputs.publish == 'yes'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+
+  save:
+    needs: deploy
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/download-artifact@v5
+        with:
+          name: github-pages
+      - name: Preserve the published editions
+        run: |
+          # Only copy the generated data from the artifact that was just deployed.
+          mkdir -p _published
+          tar -xf artifact.tar -C _published
+          mkdir -p data/editions
+          find data/editions -maxdepth 1 -name '????-??-??-[01].json' -delete
+          cp _published/data/{archive,index,status}.json data/
+          cp _published/data/editions/????-??-??-[01].json data/editions/
+          git add -- data/archive.json data/index.json data/status.json data/editions
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Save published editions'
+          git push origin HEAD:main

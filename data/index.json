@@ -1,14 +1,24 @@
 {
   "days": [
+    "2026-12-20",
     "2026-12-19"
   ],
+  "archive": "archive.json",
   "editions": [
+    {
+      "date": "2026-12-20",
+      "slot": "noon",
+      "key": "2026-12-20-0",
+      "file": "editions/2026-12-20-0.json",
+      "updated_at": "2026-12-20 11:12",
+      "incomplete": true
+    },
     {
       "date": "2026-12-19",
       "slot": "evening",
       "key": "2026-12-19-1",
-      "file": "guides.json",
-      "updated_at": "2026-12-19 21:24"
+      "file": "editions/2026-12-19-1.json",
+      "updated_at": "2026-12-19 22:05"
     }
   ]
 }

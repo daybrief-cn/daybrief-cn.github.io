@@ -1,0 +1,337 @@
+{
+  "date": "2026-12-19",
+  "slot": "evening",
+  "key": "2026-12-19-1",
+  "file": "editions/2026-12-19-1.json",
+  "updated_at": "2026-12-19 22:05",
+  "events": [
+    {
+      "id": "public-22c26dd6f0b31859",
+      "title": "成都局 12 月 20 日至 12 月 27 日部分列车加开",
+      "summary": "涉及 12 月 20 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-19",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261219_46760.html",
+          "published": "2026-12-19"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-19",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261219_46760.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 20 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 20 日至 12 月 27 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-69fd204696eecb84",
+      "title": "浙江成招第二批专科征集志愿",
+      "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+      "category": "考试考证",
+      "last_seen": "2026-12-16",
+      "sources": [
+        {
+          "platform": "浙江省教育考试院",
+          "url": "https://www.zjzs.net/art/2026/12/16/art_53_12814.html",
+          "published": "2026-12-16"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-16",
+          "source": "https://www.zjzs.net/art/2026/12/16/art_53_12814.html",
+          "platform": "浙江省教育考试院",
+          "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+          "title": "浙江成招第二批专科征集志愿"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-2fd8c847ab2ed6f6",
+      "title": "泉州部分公办学校招聘教师",
+      "summary": "关注泉州公办学校教师岗位的读者，可查看人社部门公告核对招聘对象、岗位和报名时间。",
+      "category": "实习就业",
+      "last_seen": "2026-12-03",
+      "sources": [
+        {
+          "platform": "泉州市人力资源和社会保障局",
+          "url": "https://rsj.quanzhou.gov.cn/zwgk/zxdt/syzk/202612/t20261204_3348999.htm",
+          "published": "2026-12-03"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-03",
+          "source": "https://rsj.quanzhou.gov.cn/zwgk/zxdt/syzk/202612/t20261204_3348999.htm",
+          "platform": "泉州市人力资源和社会保障局",
+          "summary": "关注泉州公办学校教师岗位的读者，可查看人社部门公告核对招聘对象、岗位和报名时间。",
+          "title": "泉州部分公办学校招聘教师"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-e0d2f241dc38272d",
+      "title": "成都局 12 月 16 日至 12 月 24 日部分列车加开",
+      "summary": "涉及 12 月 16 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-15",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261215_46757.html",
+          "published": "2026-12-15"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-15",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261215_46757.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 16 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 16 日至 12 月 24 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-b9b42a7fa0a53b8b",
+      "title": "2027 年会计资格考试公布考务安排",
+      "summary": "全国会计专业技术资格考试的日期和报名安排已公布，具体要求请以财政部及考区公告为准。",
+      "category": "考试考证",
+      "last_seen": "2026-12-15",
+      "sources": [
+        {
+          "platform": "财政部会计司",
+          "url": "https://kjs.mof.gov.cn/gongzuotongzhi/202612/t20261214_4006444.htm",
+          "published": "2026-12-15"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-15",
+          "source": "https://kjs.mof.gov.cn/gongzuotongzhi/202612/t20261214_4006444.htm",
+          "platform": "财政部会计司",
+          "summary": "全国会计专业技术资格考试的日期和报名安排已公布，具体要求请以财政部及考区公告为准。",
+          "title": "2027 年会计资格考试公布考务安排"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-bbcb72cdf0062697",
+      "title": "成都局 12 月 14 日至 12 月 24 日部分列车加开",
+      "summary": "涉及 12 月 14 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-14",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261214_46754.html",
+          "published": "2026-12-14"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-14",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261214_46754.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 14 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 14 日至 12 月 24 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-768f6fe0b19b4362",
+      "title": "成都局 12 月 13 日至 12 月 20 日部分列车加开",
+      "summary": "涉及 12 月 13 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-12",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46737.html",
+          "published": "2026-12-12"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-12",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46737.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 13 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 13 日至 12 月 20 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-6a7724bee62e73f8",
+      "title": "成都局 12 月 12 日至 12 月 27 日部分列车加开",
+      "summary": "涉及 12 月 12 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-12",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46736.html",
+          "published": "2026-12-12"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-12",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46736.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 12 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 12 日至 12 月 27 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-c9d80ad4d1a40ee9",
+      "title": "成都局 12 月 12 日至 12 月 21 日部分列车加开",
+      "summary": "涉及 12 月 12 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-12",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46735.html",
+          "published": "2026-12-12"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-12",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46735.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 12 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 12 日至 12 月 21 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-63a948d2253d811d",
+      "title": "成都局 12 月 11 日至 12 月 20 日部分列车加开",
+      "summary": "涉及 12 月 11 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-10",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46729.html",
+          "published": "2026-12-10"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-10",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46729.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 11 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 11 日至 12 月 20 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-5124d7041dec0586",
+      "title": "成都局 12 月 11 日至 12 月 21 日部分列车加开",
+      "summary": "涉及 12 月 11 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-10",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46726.html",
+          "published": "2026-12-10"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-10",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46726.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 11 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 11 日至 12 月 21 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-80232515b50f5f89",
+      "title": "浙江成招第一批本科征集志愿",
+      "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+      "category": "考试考证",
+      "last_seen": "2026-12-09",
+      "sources": [
+        {
+          "platform": "浙江省教育考试院",
+          "url": "https://www.zjzs.net/art/2026/12/9/art_53_12803.html",
+          "published": "2026-12-09"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-09",
+          "source": "https://www.zjzs.net/art/2026/12/9/art_53_12803.html",
+          "platform": "浙江省教育考试院",
+          "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+          "title": "浙江成招第一批本科征集志愿"
+        }
+      ],
+      "change": "new"
+    },
+    {
+      "id": "public-ec98168c23344c9a",
+      "title": "成都局 12 月 8 日至 12 月 26 日部分列车加开",
+      "summary": "涉及 12 月 8 日至 12 月 26 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-08",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261208_46717.html",
+          "published": "2026-12-08"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-08",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261208_46717.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 8 日至 12 月 26 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 8 日至 12 月 26 日部分列车加开"
+        }
+      ],
+      "change": "new"
+    }
+  ],
+  "top": [
+    "public-22c26dd6f0b31859",
+    "public-69fd204696eecb84",
+    "public-2fd8c847ab2ed6f6",
+    "public-e0d2f241dc38272d",
+    "public-b9b42a7fa0a53b8b",
+    "public-bbcb72cdf0062697",
+    "public-768f6fe0b19b4362",
+    "public-6a7724bee62e73f8",
+    "public-c9d80ad4d1a40ee9",
+    "public-63a948d2253d811d"
+  ],
+  "boards": {},
+  "has_noon": false,
+  "sources_checked": 4,
+  "sources_unavailable": 0
+}

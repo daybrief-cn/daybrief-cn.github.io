@@ -1,0 +1,510 @@
+{
+  "date": "2026-12-20",
+  "slot": "noon",
+  "key": "2026-12-20-0",
+  "file": "editions/2026-12-20-0.json",
+  "updated_at": "2026-12-20 11:12",
+  "incomplete": true,
+  "events": [
+    {
+      "id": "public-bff8bc6f7870cb97",
+      "title": "香港明天气温预计在 10 至 15℃ 之间",
+      "summary": "香港天文台 09:50 更新了 12 月 21 日的预测。九天预报可查逐日温度、风力和湿度。",
+      "category": "天气出行",
+      "last_seen": "2026-12-20",
+      "sources": [
+        {
+          "platform": "香港天文台",
+          "url": "https://www.hko.gov.hk/sc/wxinfo/currwx/fnd.htm",
+          "published": "2026-12-20"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-20",
+          "source": "https://www.hko.gov.hk/sc/wxinfo/currwx/fnd.htm",
+          "platform": "香港天文台",
+          "summary": "香港天文台 09:50 更新了 12 月 21 日的预测。九天预报可查逐日温度、风力和湿度。",
+          "title": "香港明天气温预计在 10 至 15℃ 之间"
+        }
+      ]
+    },
+    {
+      "id": "public-6378c700d3bb5686",
+      "title": "「冬日開懷集」系列: 泡泡實驗室《玩轉太空泡泡Show》（澳洲）",
+      "summary": "香港 · 1 月 16 日有演出安排。场馆、场次和票务信息可在节目页查看。",
+      "category": "文体休闲",
+      "last_seen": "2026-12-19",
+      "sources": [
+        {
+          "platform": "香港康乐及文化事务署",
+          "url": "https://www.lcsd.gov.hk/CE/CulturalService/Programme/tc/multi_arts/programs_2002.html",
+          "published": "2026-12-19"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-19",
+          "source": "https://www.lcsd.gov.hk/CE/CulturalService/Programme/tc/multi_arts/programs_2002.html",
+          "platform": "香港康乐及文化事务署",
+          "summary": "香港 · 1 月 16 日有演出安排。场馆、场次和票务信息可在节目页查看。",
+          "title": "「冬日開懷集」系列: 泡泡實驗室《玩轉太空泡泡Show》（澳洲）"
+        }
+      ]
+    },
+    {
+      "id": "public-38ebb17387b95dc0",
+      "title": "VS Code 更新至 1.151.1 版",
+      "summary": "代码编辑器 VS Code 的版本页于 12 月 19 日更新。可在项目官方页面查看变更说明和下载选项。",
+      "category": "科技数码",
+      "last_seen": "2026-12-19",
+      "sources": [
+        {
+          "platform": "microsoft",
+          "url": "https://github.com/microsoft/vscode/releases/tag/1.151.1",
+          "published": "2026-12-19"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-19",
+          "source": "https://github.com/microsoft/vscode/releases/tag/1.151.1",
+          "platform": "microsoft",
+          "summary": "代码编辑器 VS Code 的版本页于 12 月 19 日更新。可在项目官方页面查看变更说明和下载选项。",
+          "title": "VS Code 更新至 1.151.1 版"
+        }
+      ]
+    },
+    {
+      "id": "public-22c26dd6f0b31859",
+      "title": "成都局 12 月 20 日至 12 月 27 日部分列车加开",
+      "summary": "涉及 12 月 20 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-19",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261219_46760.html",
+          "published": "2026-12-19"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-19",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261219_46760.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 20 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 20 日至 12 月 27 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-69fd204696eecb84",
+      "title": "浙江成招第二批专科征集志愿",
+      "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+      "category": "考试考证",
+      "last_seen": "2026-12-16",
+      "sources": [
+        {
+          "platform": "浙江省教育考试院",
+          "url": "https://www.zjzs.net/art/2026/12/16/art_53_12814.html",
+          "published": "2026-12-16"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-16",
+          "source": "https://www.zjzs.net/art/2026/12/16/art_53_12814.html",
+          "platform": "浙江省教育考试院",
+          "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+          "title": "浙江成招第二批专科征集志愿"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-2fd8c847ab2ed6f6",
+      "title": "泉州部分公办学校招聘教师",
+      "summary": "关注泉州公办学校教师岗位的读者，可查看人社部门公告核对招聘对象、岗位和报名时间。",
+      "category": "实习就业",
+      "last_seen": "2026-12-03",
+      "sources": [
+        {
+          "platform": "泉州市人力资源和社会保障局",
+          "url": "https://rsj.quanzhou.gov.cn/zwgk/zxdt/syzk/202612/t20261204_3348999.htm",
+          "published": "2026-12-03"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-03",
+          "source": "https://rsj.quanzhou.gov.cn/zwgk/zxdt/syzk/202612/t20261204_3348999.htm",
+          "platform": "泉州市人力资源和社会保障局",
+          "summary": "关注泉州公办学校教师岗位的读者，可查看人社部门公告核对招聘对象、岗位和报名时间。",
+          "title": "泉州部分公办学校招聘教师"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-de420216270c4269",
+      "title": "無伴奏合唱示範講座系列：《聲．味俱全》",
+      "summary": "香港 · 1 月 13 日有演出安排。场馆、场次和票务信息可在节目页查看。",
+      "category": "文体休闲",
+      "last_seen": "2026-12-19",
+      "sources": [
+        {
+          "platform": "香港康乐及文化事务署",
+          "url": "https://www.lcsd.gov.hk/CE/CulturalService/Programme/tc/music/programs_2029.html",
+          "published": "2026-12-19"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-19",
+          "source": "https://www.lcsd.gov.hk/CE/CulturalService/Programme/tc/music/programs_2029.html",
+          "platform": "香港康乐及文化事务署",
+          "summary": "香港 · 1 月 13 日有演出安排。场馆、场次和票务信息可在节目页查看。",
+          "title": "無伴奏合唱示範講座系列：《聲．味俱全》"
+        }
+      ]
+    },
+    {
+      "id": "public-67462058d583d273",
+      "title": "GitHub Desktop 更新至 4.0.1 版",
+      "summary": "桌面版代码管理工具 GitHub Desktop 的版本页于 12 月 17 日更新。可在项目官方页面查看变更说明和下载选项。",
+      "category": "科技数码",
+      "last_seen": "2026-12-17",
+      "sources": [
+        {
+          "platform": "desktop",
+          "url": "https://github.com/desktop/desktop/releases/tag/release-4.0.1",
+          "published": "2026-12-17"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-17",
+          "source": "https://github.com/desktop/desktop/releases/tag/release-4.0.1",
+          "platform": "desktop",
+          "summary": "桌面版代码管理工具 GitHub Desktop 的版本页于 12 月 17 日更新。可在项目官方页面查看变更说明和下载选项。",
+          "title": "GitHub Desktop 更新至 4.0.1 版"
+        }
+      ]
+    },
+    {
+      "id": "public-e0d2f241dc38272d",
+      "title": "成都局 12 月 16 日至 12 月 24 日部分列车加开",
+      "summary": "涉及 12 月 16 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-15",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261215_46757.html",
+          "published": "2026-12-15"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-15",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261215_46757.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 16 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 16 日至 12 月 24 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-b9b42a7fa0a53b8b",
+      "title": "2027 年会计资格考试公布考务安排",
+      "summary": "全国会计专业技术资格考试的日期和报名安排已公布，具体要求请以财政部及考区公告为准。",
+      "category": "考试考证",
+      "last_seen": "2026-12-15",
+      "sources": [
+        {
+          "platform": "财政部会计司",
+          "url": "https://kjs.mof.gov.cn/gongzuotongzhi/202612/t20261214_4006444.htm",
+          "published": "2026-12-15"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-15",
+          "source": "https://kjs.mof.gov.cn/gongzuotongzhi/202612/t20261214_4006444.htm",
+          "platform": "财政部会计司",
+          "summary": "全国会计专业技术资格考试的日期和报名安排已公布，具体要求请以财政部及考区公告为准。",
+          "title": "2027 年会计资格考试公布考务安排"
+        }
+      ]
+    },
+    {
+      "id": "public-848ae32963dcd770",
+      "title": "Node.js 更新至 26.15.1 版",
+      "summary": "JavaScript 运行环境 Node.js 的版本页于 12 月 17 日更新。可在项目官方页面查看变更说明和下载选项。",
+      "category": "科技数码",
+      "last_seen": "2026-12-17",
+      "sources": [
+        {
+          "platform": "nodejs",
+          "url": "https://github.com/nodejs/node/releases/tag/v26.15.1",
+          "published": "2026-12-17"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-17",
+          "source": "https://github.com/nodejs/node/releases/tag/v26.15.1",
+          "platform": "nodejs",
+          "summary": "JavaScript 运行环境 Node.js 的版本页于 12 月 17 日更新。可在项目官方页面查看变更说明和下载选项。",
+          "title": "Node.js 更新至 26.15.1 版"
+        }
+      ]
+    },
+    {
+      "id": "public-bbcb72cdf0062697",
+      "title": "成都局 12 月 14 日至 12 月 24 日部分列车加开",
+      "summary": "涉及 12 月 14 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-14",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261214_46754.html",
+          "published": "2026-12-14"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-14",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261214_46754.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 14 日至 12 月 24 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 14 日至 12 月 24 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-80232515b50f5f89",
+      "title": "浙江成招第一批本科征集志愿",
+      "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+      "category": "考试考证",
+      "last_seen": "2026-12-09",
+      "sources": [
+        {
+          "platform": "浙江省教育考试院",
+          "url": "https://www.zjzs.net/art/2026/12/9/art_53_12803.html",
+          "published": "2026-12-09"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-09",
+          "source": "https://www.zjzs.net/art/2026/12/9/art_53_12803.html",
+          "platform": "浙江省教育考试院",
+          "summary": "适用于浙江成人高校招生相应批次的考生。填报时间、条件和入口见考试院原公告。",
+          "title": "浙江成招第一批本科征集志愿"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-0d59af392dec596c",
+      "title": "PowerToys 更新至 0.103.3501 版",
+      "summary": "Windows 实用工具集 PowerToys 的版本页于 12 月 16 日更新。可在项目官方页面查看变更说明和下载选项。",
+      "category": "科技数码",
+      "last_seen": "2026-12-16",
+      "sources": [
+        {
+          "platform": "microsoft",
+          "url": "https://github.com/microsoft/PowerToys/releases/tag/v0.103.3501",
+          "published": "2026-12-16"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-16",
+          "source": "https://github.com/microsoft/PowerToys/releases/tag/v0.103.3501",
+          "platform": "microsoft",
+          "summary": "Windows 实用工具集 PowerToys 的版本页于 12 月 16 日更新。可在项目官方页面查看变更说明和下载选项。",
+          "title": "PowerToys 更新至 0.103.3501 版"
+        }
+      ]
+    },
+    {
+      "id": "public-768f6fe0b19b4362",
+      "title": "成都局 12 月 13 日至 12 月 20 日部分列车加开",
+      "summary": "涉及 12 月 13 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-12",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46737.html",
+          "published": "2026-12-12"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-12",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46737.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 13 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 13 日至 12 月 20 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-6a7724bee62e73f8",
+      "title": "成都局 12 月 12 日至 12 月 27 日部分列车加开",
+      "summary": "涉及 12 月 12 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-12",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46736.html",
+          "published": "2026-12-12"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-12",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46736.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 12 日至 12 月 27 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 12 日至 12 月 27 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-c9d80ad4d1a40ee9",
+      "title": "成都局 12 月 12 日至 12 月 21 日部分列车加开",
+      "summary": "涉及 12 月 12 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-12",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46735.html",
+          "published": "2026-12-12"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-12",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261212_46735.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 12 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 12 日至 12 月 21 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-63a948d2253d811d",
+      "title": "成都局 12 月 11 日至 12 月 20 日部分列车加开",
+      "summary": "涉及 12 月 11 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-10",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46729.html",
+          "published": "2026-12-10"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-10",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46729.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 11 日至 12 月 20 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 11 日至 12 月 20 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-5124d7041dec0586",
+      "title": "成都局 12 月 11 日至 12 月 21 日部分列车加开",
+      "summary": "涉及 12 月 11 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-10",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46726.html",
+          "published": "2026-12-10"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-10",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261210_46726.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 11 日至 12 月 21 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 11 日至 12 月 21 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    },
+    {
+      "id": "public-ec98168c23344c9a",
+      "title": "成都局 12 月 8 日至 12 月 26 日部分列车加开",
+      "summary": "涉及 12 月 8 日至 12 月 26 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+      "category": "交通出行",
+      "last_seen": "2026-12-08",
+      "sources": [
+        {
+          "platform": "铁路 12306",
+          "url": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261208_46717.html",
+          "published": "2026-12-08"
+        }
+      ],
+      "history": [
+        {
+          "date": "2026-12-08",
+          "source": "https://www.12306.cn/mormhweb/zxdt_news/202612/t20261208_46717.html",
+          "platform": "铁路 12306",
+          "summary": "涉及 12 月 8 日至 12 月 26 日的部分车次。出行前请打开铁路 12306 原公告核对车次和日期。",
+          "title": "成都局 12 月 8 日至 12 月 26 日部分列车加开"
+        }
+      ],
+      "change": "new",
+      "carried": true
+    }
+  ],
+  "top": [
+    "public-bff8bc6f7870cb97",
+    "public-6378c700d3bb5686",
+    "public-38ebb17387b95dc0",
+    "public-22c26dd6f0b31859",
+    "public-69fd204696eecb84",
+    "public-2fd8c847ab2ed6f6",
+    "public-de420216270c4269",
+    "public-67462058d583d273",
+    "public-e0d2f241dc38272d",
+    "public-b9b42a7fa0a53b8b"
+  ],
+  "boards": {},
+  "has_noon": false,
+  "sources_checked": 7,
+  "sources_unavailable": 3
+}

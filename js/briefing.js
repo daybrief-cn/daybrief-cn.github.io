@@ -70,7 +70,7 @@ const Brief = (() => {
  }
  function cluster(e){
   const title=e.title;
-  if(e.notice)return e.sources[0].url;
+  if(e.notice||e.id?.startsWith('public-'))return e.sources[0].url;
   if(/(?:会宁|甘肃).*(?:震|救灾|抗震)/.test(title))return '会宁震后';
   if(/G20|二十国集团|迈阿密/.test(title))return 'G20';
   if(/海南.*(?:自贸|封关|自由贸易港)|封关一周/.test(title))return '海南自贸';
@@ -78,7 +78,7 @@ const Brief = (() => {
  }
  function usable(e){
   return !!(e.title && (e.deck||e.summary) && validURL(e.sources?.[0]?.url)
-    && (e.notice||['央视网','新华网','中国军网','中国政府网'].includes(e.sources[0].platform)));
+    && (e.notice||e.id?.startsWith('public-')||['央视网','新华网','中国军网','中国政府网'].includes(e.sources[0].platform)));
  }
  function select(top,events,notices,p,updates=[]){
   const all=[...notices.filter(e=>!e.ended),...events].filter(usable);

@@ -33,7 +33,7 @@ function icon(name,filled=false){return '<svg width="20" height="20" viewBox="0 
 const hash = () => new URLSearchParams(location.hash.slice(1));
 const url = (page, extra={}) => '#'+new URLSearchParams({page, ...extra});
 const short = d => d.slice(5).replace('-','月')+'日';
-const label = () => '生活';
+const label = slot => slot==='noon'?'午间':'晚间';
 const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
 const demo = window.DEMO;
 const snapshot = window.SNAPSHOT;
@@ -111,7 +111,7 @@ async function json(file){
    data=await response.json();
   }
   if(file==='index.json')corrections=await json('corrections.json').catch(()=>[])||[];
-  if(file.startsWith('archive/'))data.forEach(readable);
+  if(file==='archive.json'||file.startsWith('archive/'))data.forEach(readable);
   else if(data?.events)data.events.forEach(readable);
   if(file==='index.json')data=recentIndex(data);
   const family=file.split('/')[0];
@@ -170,7 +170,8 @@ function detailLink(e){
  return url('detail',{id:e.id,issue:current.key,...(archived?{archive:1}:{})});
 }
 function topStories(){
- return notices.filter(e=>!e.ended).slice(0,10);
+ const rows=new Map(day.events.map(e=>[e.id,e]));
+ return day.top.map(id=>rows.get(id)).filter(Boolean);
 }
 const issuePath=(mode='home',extra={})=>url(mode,{...(query.get('issue')||mode!=='home'?{issue:current.key}:{}),...extra});
 function art(name,cls='scene'){
@@ -181,9 +182,15 @@ function versionLink(ref, cls=''){
  return '<a class="'+cls+'" href="'+url('home',{issue:ref.key})+'"'+(ref.key===current.key?' aria-current="date"':'')+' title="'+short(ref.date)+' '+label(ref.slot)+'版">'+label(ref.slot)+'</a>';
 }
 function sideIssues(){
- const links=['交通出行','实习就业','考试考证','财税报销'].map(name=>
-  '<div class="recent-date"><a href="'+issuePath('grid',{cat:name})+'">'+esc(name)+'</a></div>');
- return '<div class="recent"><div class="recent-head"><h2>常用分类</h2></div>'+links.join('')+'</div>';
+ const links=(index.days||[]).map(date=>{
+  const issues=index.editions.filter(ref=>ref.date===date);
+  return '<div class="recent-date"><span>'+esc(editionDate(date))+'</span>'+
+   ['noon','evening'].map(slot=>{
+    const ref=issues.find(item=>item.slot===slot);
+    return ref?versionLink(ref):'<span></span>';
+   }).join('')+'</div>';
+ });
+ return '<div class="recent"><div class="recent-head"><h2>近期简报</h2><button data-act="issues">全部'+icon('next')+'</button></div>'+links.join('')+'</div>';
 }
 function editionDate(date){
  const [,m,d]=String(date).split('-');
@@ -240,9 +247,9 @@ function themeIcon(){
 function shell(){
  const [theme,nextTheme]=themeLabel();
  const brand='<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M8 15a8 8 0 1 1 16 0H8Z M6 17h20v3H6zm0 5h13v3H6z" fill="var(--paper)"/></svg><span>每日简报</span></div>';
- const edition='';
+ const edition=day.date&&['home','grid','rank'].includes(page)?'<button class="compact-issue" data-act="issues" aria-haspopup="dialog" aria-label="切换简报">'+art(day.slot)+'<span>'+esc(day.date.slice(5).split('-').map(Number).join('/'))+' '+(day.slot==='noon'?'午报':'晚报')+'</span>'+icon('down')+'</button>':'';
  const back=page==='search'?'<button class="top-back" data-act="back">'+icon('back')+(history.state?.fromPage && history.state.fromPage!=='home'?'返回':'返回简报')+'</button>':'';
- $('#app').dataset.edition='noon';
+ $('#app').dataset.edition=day.slot||'noon';
  $('#app').innerHTML='<aside><div class="rail-body">'+brand+'<nav>'+nav()+'</nav>'+sideIssues()+'</div>'+horizon()+'</aside>'+
  '<div class="stage" data-page="'+esc(page)+'"><header class="toolbar">'+(back||brand)+edition+'<div class="tools glass">'+(page==='search'?'':'<a aria-label="搜索本期" href="'+issuePath('search')+'">'+icon('search')+'</a>')+'<button data-act="size"></button><button data-act="theme" aria-label="当前'+theme+'，切换到'+nextTheme+'">'+themeIcon()+'</button></div></header><main id="content"></main></div><nav class="bottom glass" aria-label="主要栏目">'+nav()+'</nav>';
 }
@@ -278,6 +285,7 @@ function acceptPrefs(){
 }
 function homeTabs(view, count, matched){
  const entries=[[(matched?'为我选 ':'精选 ')+count,issuePath(),view===''||view==='original'],
+  ...(day.slot==='evening'&&day.has_noon?[['午后变化',issuePath('home',{view:'diff'}),view==='diff']]:[]),
   ['<span class="related-name"><span>与我</span>相关</span>',issuePath('home',{view:'mine'}),view==='mine']];
  const densityControl='<div class="switch density" data-mode="'+(titlesOnly?'titles':'summary')+'" aria-label="阅读方式">'+[false,true].map(value=>'<button data-density="'+(value?'titles':'summary')+'" aria-pressed="'+(titlesOnly===value)+'">'+(value?'标题':'摘要')+'</button>').join('')+'</div>';
  return '<div class="home-tabs">'+switchLinks(entries,'topics')+'<div class="home-controls"><button class="tune" data-act="prefs" aria-label="调整阅读偏好" title="调整阅读偏好">'+icon('prefs')+'<span>定制简报</span></button>'+ (view==='since'?'':densityControl)+'</div></div>';
@@ -287,7 +295,7 @@ function selection(){
  const latest=current.key===index.editions[0]?.key;
  const result=Brief.select(top,day.events,latest?notices.filter(e=>!isFollowed(e.id)?.done):[],prefs,
   latest?unreadChanges().map(x=>x.e).filter(e=>e.notice||day.events.some(item=>item.id===e.id)):[]);
- if(demo||(!latest&&!Brief.labels(prefs).length)){
+ if(demo||!Brief.labels(prefs).length){
   result.picked=top;
   result.reasons.clear();
  }
@@ -298,7 +306,8 @@ function home(){
  const view=['mine','since','original'].includes(requested)?requested:requested==='diff'&&day.has_noon?'diff':'';
  const {picked,reasons,related}=selection();
  const top=topStories();
- const note='';
+ const isLatest=current.key===index.editions[0].key;
+ const note=!isLatest||day.date!==today()?'<p class="issue-status">正在阅读 '+esc(editionDate(day.date))+' '+label(day.slot)+'版'+(!isLatest?' · <a href="'+url('home')+'">查看最新一期</a>':'')+'</p>':'';
  const diffRows=(Array.isArray(day.diff_top)?day.diff_top.map(id=>day.events.find(e=>e.id===id)).filter(Boolean):top).filter(e=>['new','updated'].includes(e.change));
  const rows=view==='diff'?diffRows:view==='mine'?related.map(o=>o.e):view==='original'?top:view==='since'?[]:picked;
  const hero=rows.length>0 && view==='';
@@ -309,15 +318,17 @@ function home(){
  });
  const groups=column?'<div class="front-grid"><div class="first-group">'+items[0]+'<div class="news-sheet supporting">'+items.slice(1,3).join('')+'</div></div><div class="news-sheet second-group">'+items.slice(3).join('')+'</div></div>':
   items.length?'<div class="news-sheet simple-feed'+(hero?' first-group':'')+'">'+items.join('')+'</div>':view==='mine'?'<div class="quiet news-sheet">'+art('reading')+'<div><h2>'+(Brief.labels(prefs).length?'暂时没有符合偏好的事项':'选几件最近关心的事')+'</h2><p>可以按关键词和主题筛选办事指南。也可以在分类里浏览更多内容。</p><a href="'+issuePath('grid')+'">浏览分类'+icon('next')+'</a></div></div>':empty(view==='diff'?'午间版之后暂无新的要闻。':'本期暂无可读要闻。');
- const heading='<div class="issue-heading">'+art('noon')+'<h1>生活简报</h1><span>办事指南与官方入口</span></div>';
+ const heading='<div class="issue-heading">'+art(day.slot)+'<h1>'+label(day.slot)+'简报</h1><time datetime="'+esc(day.date)+'">'+esc(editionDate(day.date))+'</time><span>'+esc(day.updated_at.slice(11,16))+' 更新</span></div>';
  const extra=view==='mine'?'<div class="profile-recap"><button data-act="prefs">'+icon('prefs')+esc(Brief.labels(prefs).join(' · ')||'设置城市和兴趣')+'</button></div>':
   view==='since'||view==='diff'?'<div class="view-guide"><span>'+(view==='diff'?'同日收录对照':'最近读过和关注的事 · 跨期对照')+'</span>'+
   (day.slot==='evening'&&day.has_noon?'<a href="'+issuePath('home',{view:view==='diff'?'since':'diff'})+'">'+(view==='diff'?'按上次阅读':'午后变化')+icon('next')+'</a>':'')+'</div>':
   view==='original'?'<div class="view-guide"><span>本期原始排序</span><a href="'+issuePath()+'">回到推荐顺序</a></div>':'';
- const tail=rows.length?'<div class="brief-end"><span>共 '+rows.length+' 条办事指南</span></div>':'';
+ const tail=rows.length?'<div class="brief-end"><a href="'+issuePath('grid')+'">本期全部 '+day.events.length+' 条'+icon('next')+'</a><a href="'+issuePath('grid',{view:'notices'})+'">办事指南'+icon('next')+'</a></div>':'';
  const outlets=view===''?'<nav class="official-links" aria-label="新闻官网"><span>去官网看新闻</span>'+
   '<a href="https://news.cctv.com/" target="_blank" rel="noopener noreferrer">央视网 ↗</a>'+
-  '<a href="https://www.news.cn/" target="_blank" rel="noopener noreferrer">新华网 ↗</a></nav>':'';
+  '<a href="https://www.news.cn/" target="_blank" rel="noopener noreferrer">新华网 ↗</a>'+
+  '<a href="https://www.gov.cn/" target="_blank" rel="noopener noreferrer">中国政府网 ↗</a>'+
+  '<a href="https://www.81.cn/" target="_blank" rel="noopener noreferrer">中国军网 ↗</a></nav>':'';
  return '<div class="briefing '+(titlesOnly?'titles':'summaries')+'">'+heading+note+homeTabs(view,picked.length,related.length)+outlets+extra+
   (view==='since'?changesHTML()+issueProgress():groups)+tail+'</div>';
 }
@@ -349,7 +360,8 @@ function licensedImage(e){
 function newsRow(e,i=0,{lead=false,summary=false,news=false,reason=''}={}){
  const s=e.sources?.[0]||{}, link=detailLink(e), num=i?'<span class="num" aria-hidden="true">'+String(i).padStart(2,'0')+'</span>':'';
  // A few feeds have only a multi-paragraph abstract. Keep the card's first sentence.
- const mark=reason?'<span class="reason">'+esc(reason.length>7?'偏好匹配':reason)+'</span>':'';
+ const tag=e.carried?'往期收录':reason;
+ const mark=tag?'<span class="reason">'+esc(tag.length>7?'偏好匹配':tag)+'</span>':'';
  const task=e.notice?pendingTask(e,itemFor(e.id)):'';
  const deck=task||(e.notice?e.summary:'')||e.deck||(news?e.summary?.match(/^.*?[。！？]/)?.[0]:'')||e.summary;
  const title=lead?'':e.mobileTitle?'<span class="mobile-title">'+headline(e.mobileTitle)+'</span><span class="desktop-title">'+headline(e.title)+'</span>':headline(e.title);
@@ -370,17 +382,17 @@ function listing(list,summary=false){
 function searchResults(term, inArchive=false){
  const text=(term||'').trim().toLowerCase();
  if(!text)return '';
- const rows=inArchive?notices:notices.filter(e=>!e.ended);
+ const rows=inArchive?[...archive,...notices]:[...day.events,...notices.filter(e=>!e.ended)];
  const tokens=text.split(/\s+/);
  const filtered=rows.filter(e=>{
   const material=[e.title,e.original,e.category,e.update,e.summary,e.deck,e.excerpt,e.scope,...(e.tasks||[]),...(e.history||[]).map(h=>h.update)].join(' ').toLowerCase();
   return tokens.every(token=>material.includes(token));
  });
  const n=Math.max(20,Number(query.get('n'))||20);
- let out='<h2 class="rubric">'+(inArchive?'全部指南共 ':'本期共 ')+filtered.length+' 件</h2>';
+ let out='<h2 class="rubric">'+(inArchive?'近五天与指南共 ':'本期与指南共 ')+filtered.length+' 件</h2>';
  if(!filtered.length){
-  out+=empty(inArchive?'全部指南中没有找到相关内容。':'本期没有找到相关内容。');
-  if(!inArchive)out+='<a class="load" href="'+issuePath('search',{q:term,archive:1})+'">搜索全部指南 '+icon('next')+'</a>';
+  out+=empty('没有找到相关内容。');
+  if(!inArchive)out+='<a class="load" href="'+issuePath('search',{q:term,archive:1})+'">搜索近五天 '+icon('next')+'</a>';
   return out;
  }
  out+=listing(filtered.slice(0,n));
@@ -447,18 +459,20 @@ function issueProgress(){
   }).join('')+'</section>':'';
 }
 function categoryPanel(){
- const topics=['全部',...new Set(notices.map(item=>item.category))];
+ const guides=query.get('view')==='notices';
+ const rows=guides?notices.filter(e=>!e.ended):day.events;
+ const topics=['全部',...new Set(rows.map(item=>item.category))];
  const selected=topics.includes(query.get('cat'))?query.get('cat'):'全部';
- const tabs=topics.map(name=>'<a '+(selected===name?'aria-current="true" ':'')+'href="'+issuePath('grid',{cat:name})+'">'+esc(name)+'</a>');
- const rows=notices.filter(e=>!e.ended&&(selected==='全部'||selected===e.category));
- return heading('分类','city')+'<div class="filters sections">'+tabs.join('')+'</div><div id="category-results">'+listing(rows,true)+'</div>';
+ const tabs=topics.map(name=>'<a '+(selected===name?'aria-current="true" ':'')+'href="'+issuePath('grid',{cat:name,...(guides?{view:'notices'}:{})})+'">'+esc(name)+'</a>');
+ const views=switchLinks([['本期动态',issuePath('grid'),!guides],['办事指南',issuePath('grid',{view:'notices'}),guides]]);
+ return heading('分类','city')+'<div class="category-nav">'+views+'<div class="filters sections">'+tabs.join('')+'</div></div><div id="category-results">'+listing(rows.filter(e=>selected==='全部'||selected===e.category),true)+'</div>';
 }
 function searchPanel(){
  const term=query.get('q')||'';
  const all=query.get('archive')==='1';
  return heading('搜索','search')+
  '<div class="search-wrap">'+icon('search')+'<input type="search" id="search" placeholder="搜事项或关键词" aria-label="搜索关键词" aria-controls="suggest" value="'+esc(term)+'"></div>'+
- switchLinks([['进行中',issuePath('search',term?{q:term}:{}),!all],['全部指南',issuePath('search',{archive:1,...(term?{q:term}:{})}),all]])+
+ switchLinks([['本期',issuePath('search',term?{q:term}:{}),!all],['近五天',issuePath('search',{archive:1,...(term?{q:term}:{})}),all]])+
  '<div id="suggest" class="suggest-box" hidden></div><div id="search-results">'+searchPanelResults(term)+'</div>';
 }
 function panel(){
@@ -578,10 +592,11 @@ function articleCopy(e,doc){
  const lines=evidence.length?evidence:[abstract].filter(Boolean);
  const onDemand=canReadHere(e)&&day.events.some(row=>row.id===e.id&&row.sources[0].url===s.url);
  const unavailable=!onDemand&&!lines.length&&!extra?'<p class="read-status">本页仅收录标题，请点「打开官网」查看报道。</p>':'';
- const label=evidence.length?'报道梳理':e.ai?'AI 摘要':e.reviewed?'编辑整理':'来源摘录';
+ const label=e.id.startsWith('public-')?'简报要点':evidence.length?'报道梳理':e.ai?'AI 摘要':e.reviewed?'编辑整理':'来源摘录';
+ const attribution=s.platform.startsWith('香港')?'<p class="original">数据来源为香港政府资料一线通，相关知识产权归香港特区政府及'+esc(s.platform)+'所有。</p>':'';
  return opening+unavailable+(boardOnly(e)?'<p class="notice">平台内容，可能含个人观点或未经核实的说法。</p>':'')+
   (lines.length?'<div class="article-prose brief-copy"><h2>'+label+'</h2>'+lines.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>':'')+
-  illustration+(!evidence.length&&extra?'<h2>来源节选</h2><p>'+esc(extract)+'</p>':'')+
+  attribution+illustration+(!evidence.length&&extra?'<h2>来源节选</h2><p>'+esc(extract)+'</p>':'')+
   (e.original&&e.original!==e.title?'<p class="original">原标题　'+esc(e.original)+'</p>':'');
 }
 function editionGuide(e){
@@ -598,7 +613,7 @@ function editionGuide(e){
  return '<nav class="edition-guide news-sheet" aria-label="本期必读"><div>'+art('noon')+'<strong>'+label(day.slot)+'简报</strong><span>'+esc(editionDate(day.date))+'</span></div><ol>'+links.join('')+'</ol></nav>'+forward;
 }
 function detail(e){
- if(!e)return empty('这篇报道已不在本期，试试搜索全部指南。');
+ if(!e)return empty('这条内容已不在本期，试试搜索近五天。');
  const steps=day.progress?.find(r=>r.id===e.id)?.steps||eventSteps(e);
  const fav=saved.some(x=>x.id===e.id&&x.date===day.date);
  const guide=editionGuide(e);
@@ -700,7 +715,7 @@ async function render(){
   let mode=q.get('page');
   if(mode==='clock'&&q.get('view')==='all'){mode='search';q.set('page',mode);q.set('archive','1')}
   const id=q.get('id');
-  if(!offline&&(mode==='clock'||(mode==='home'&&q.get('view')==='since')))storage.delete('index.json');
+  if(!offline&&(mode==='clock'||mode==='home'||mode==='grid'))storage.delete('index.json');
   index=await json('index.json').catch(error=>{
    if(mode!=='search')throw error;
    return {editions:[]};
@@ -1071,7 +1086,7 @@ window.addEventListener('storage',event=>{
 });
 async function refresh(){
  if(!demo){
-  storage.delete('index.json');storage.delete('status.json');storage.delete('notices.json');
+  storage.clear();
   statusInfo=await json('status.json').catch(()=>null);
  }
  await render();
