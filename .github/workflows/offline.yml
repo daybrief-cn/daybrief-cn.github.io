@@ -1,0 +1,31 @@
+name: Take the old Daily Hot site offline
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  offline:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    environment:
+      name: github-pages
+    steps:
+      - name: Create the temporary 404 site
+        run: |
+          mkdir offline
+          cat > offline/404.html <<'EOF'
+          <!doctype html>
+          <html lang="zh-CN">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>每日热点暂未开放</title>
+          <p>每日热点暂未开放。</p>
+          </html>
+          EOF
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: offline
+      - uses: actions/deploy-pages@v4
