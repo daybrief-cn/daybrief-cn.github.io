@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>每日热点</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2316518a'/%3E%3Cpath d='M8 15a8 8 0 1 1 16 0H8Z M6 17h20v3H6zm0 5h13v3H6z' fill='white'/%3E%3C/svg%3E">
+<script>
+let theme = 'light';
+try { const stored=localStorage.getItem('dailyhot-theme'); if(['light','dark'].includes(stored))theme=stored; }catch{}
+document.documentElement.dataset.theme=theme;
+</script>
+<link rel="stylesheet" href="css/reader.css">
+</head>
+<body>
+<div id="app"><main class="unavailable">正在打开简报…</main></div>
+<dialog id="prefs" aria-labelledby="prefTitle">
+<form method="dialog">
+<div class="section"><h2 id="prefTitle">想在首页看到什么？</h2><button type="button" data-act="close-prefs" aria-label="关闭阅读偏好"><span aria-hidden="true">×</span></button></div>
+<p>按你选的事优先排，保留公共要闻。可以跳过，偏好只存在这个浏览器里。</p>
+<div id="choices"></div>
+<p id="prefs-message" role="status"></p>
+<div class="section"><button type="button" data-act="clear">清空</button><button type="button" class="primary" data-act="accept">保存偏好</button></div>
+</form>
+</dialog>
+<dialog id="picker" aria-labelledby="picker-title"></dialog>
+<script>
+if(location.protocol==='file:'&&!window.SNAPSHOT&&!window.DEMO){
+ const base=document.documentElement.dataset.root||'data/';
+ document.write('<script src="'+base+'snapshot-data.js"><\/script>');
+}
+</script>
+<script src="js/briefing.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/follow.js"></script>
+<script src="js/reader.js"></script>
+</body></html>

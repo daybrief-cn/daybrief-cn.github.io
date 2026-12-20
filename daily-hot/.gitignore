@@ -1,0 +1,5 @@
+**/.env*
+**/__pycache__/
+fetcher/output/
+_site/
+boards-api/

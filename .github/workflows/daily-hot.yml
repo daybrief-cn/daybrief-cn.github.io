@@ -1,0 +1,161 @@
+name: Daily Hot
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test 仅试跑，auto 更新当前期，redeploy 发布已验收的简报"
+        type: choice
+        default: test
+        options: [test, auto, redeploy]
+  schedule:
+    # 北京时间 12:10、12:32、12:52、13:20 和 20:00、20:22、20:47、21:20。
+    - cron: '10,32,52 4 * * *'
+    - cron: '0,22,47 12 * * *'
+    - cron: '20 5,13 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: daily-hot-publication
+  cancel-in-progress: false
+env:
+  TZ: Asia/Shanghai
+  PYTHONUTF8: '1'
+  MODE: ${{ inputs.mode || 'auto' }}
+defaults:
+  run:
+    working-directory: daily-hot
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.plan.outputs.revision }}
+      fetch: ${{ steps.plan.outputs.fetch }}
+      update: ${{ steps.plan.outputs.update }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - id: plan
+        run: |
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          python3 -B cloud/release.py plan >> "$GITHUB_OUTPUT"
+
+  boards:
+    needs: plan
+    if: needs.plan.outputs.fetch == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: imsyy/DailyHotApi
+          ref: d634267ac3407cd43f5f6f9397bef43279296c97
+          path: boards-api
+          persist-credentials: false
+      - name: Collect platform rankings
+        run: |
+          cp cloud/package-lock.json ../boards-api/
+          npm --prefix ../boards-api ci --ignore-scripts --no-audit --no-fund
+          npm --prefix ../boards-api run build
+          python3 -B -c 'import json,sys; from pathlib import Path; sys.path.insert(0,"fetcher"); from main import _load_config,_local_boards; cfg=_load_config(); cfg["api_dir"]="../boards-api"; Path(sys.argv[1]).write_text(json.dumps(_local_boards(cfg,cfg["platform_routes"].values()) or {}),encoding="utf8")' "$RUNNER_TEMP/boards.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: daily-boards
+          path: ${{ runner.temp }}/boards.json
+          if-no-files-found: error
+          retention-days: 1
+
+  build:
+    needs: [plan, boards]
+    if: '!cancelled() && needs.plan.result == ''success'''
+    runs-on: ubuntu-latest
+    timeout-minutes: 21
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.boards.result == 'success'
+        with:
+          name: daily-boards
+          path: ${{ runner.temp }}/daily-boards
+      - name: Check reader and edition logic
+        run: |
+          python -B cloud/test_release.py
+          node --test tests/*.test.js
+          node --check js/reader.js
+      - name: Collect, validate and assemble
+        env:
+          DAILYHOT_BOARDS_FILE: ${{ runner.temp }}/daily-boards/boards.json
+          DAILYHOT_MODEL_KEY: ${{ inputs.mode != 'test' && secrets.DEEPSEEK_API_KEY || '' }}
+        run: python -B cloud/release.py "$MODE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.plan.outputs.update == 'yes'
+        with:
+          name: daily-history
+          path: daily-hot/cloud/history.json.gz
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        if: env.MODE != 'test'
+        with:
+          path: daily-hot/_site
+
+  save:
+    needs: [plan, build]
+    if: inputs.mode != 'test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+      - name: Check for concurrent edits
+        env:
+          REVISION: ${{ needs.plan.outputs.revision }}
+        run: test "$(git rev-parse HEAD)" = "$REVISION"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: needs.plan.outputs.update == 'yes'
+        with:
+          name: daily-history
+          path: daily-hot/cloud
+      - name: Save the validated editions
+        if: needs.plan.outputs.update == 'yes'
+        run: |
+          git add -- cloud/history.json.gz
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Save Daily Hot editions'
+          git push origin HEAD:main
+
+  deploy:
+    needs: save
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

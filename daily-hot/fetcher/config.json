@@ -1,0 +1,80 @@
+{
+  "api_base": "http://127.0.0.1:6688",
+  "api_dir": "../boards-api",
+  "platform_routes": {
+    "抖音": "douyin",
+    "微博": "weibo",
+    "知乎": "zhihu",
+    "B站": "bilibili",
+    "百度": "baidu"
+  },
+  "site_list": [
+    "中国政府网",
+    "央视网",
+    "新华网",
+    "中国军网"
+  ],
+  "board_limit": 30,
+  "timeout_seconds": 20,
+  "raw_dir": "output/raw",
+  "platform_item_limit": 30,
+  "site_item_limit": 30,
+  "category_item_limit": 10,
+  "keep_days": 3,
+  "edition_keep_days": 5,
+  "site_max_age_days": 7,
+  "rank_fallback_base": 100000,
+  "heat_scale": 10000000,
+  "heat_weight": {
+    "抖音": 1.0,
+    "微博": 1.0,
+    "知乎": 1.0,
+    "B站": 1.0,
+    "百度": 1.0
+  },
+  "enrich_enabled": true,
+  "enrich_max_items": 6,
+  "enrich_delay_sec": 3,
+  "enrich_sites": {
+    "news.cn": "新华网",
+    "xinhuanet.com": "新华网",
+    "cctv.com": "央视网",
+    "cctv.cn": "央视网",
+    "www.gov.cn": "中国政府网",
+    "81.cn": "中国军网",
+    "gmw.cn": "光明网",
+    "cnr.cn": "央广网",
+    "ce.cn": "中国经济网",
+    "huanqiu.com": "环球网"
+  },
+  "enrich_portal_sites": {
+    "sohu.com": "搜狐",
+    "qq.com": "腾讯新闻",
+    "sina.com.cn": "新浪",
+    "163.com": "网易",
+    "ifeng.com": "凤凰网"
+  },
+  "enrich_min_desc_chars": 30,
+  "trend_enabled": false,
+  "events_enabled": true,
+  "ai_summary_enabled": true,
+  "ai_top3_enabled": true,
+  "ai_audience_enabled": true,
+  "ai_audience_categories": [
+    "国家政策",
+    "时政大事",
+    "财经",
+    "社会热点",
+    "浙江本地"
+  ],
+  "ai_batch_size": 10,
+  "ai_max_chars": 1800,
+  "ai_timeout_sec": 120,
+  "news_media": {},
+  "archive_enabled": true,
+  "archive_keep_days": 90,
+  "archive_lookback_days": 14,
+  "archive_max_events": 2000,
+  "ai_tracking_enabled": true,
+  "ai_tracking_batch_size": 5
+}
