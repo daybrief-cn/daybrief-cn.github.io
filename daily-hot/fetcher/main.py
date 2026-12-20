@@ -26,7 +26,7 @@ from articles import fetch_articles as _fetch_articles
 from enrich import enrich_items
 from trend import compute_trends, save_snapshot
 from brief import Usage, OUTPUT, PUBLIC, now, write
-from editions import prepare, publish, completed, validate, shortlist
+from editions import catalog, prepare, publish, completed, validate, shortlist
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -393,10 +393,12 @@ def main(usage):
         edition["unavailable"] = [n for n, status in report.items() if status != "正常"]
         if args.check:
             validate(edition)
+        usage.stats["top_new_ai"] = len(set(edition["top"]) & usage.generated_ids)
         write(destination / (date_str + "-" + slot + ".json"), edition)
         write(destination / (date_str + "-" + slot + "-report.json"), report)
         if args.publish:
             publish(edition, cfg)
+            usage.stats["edition_file"] = catalog()["editions"][0]["file"]
             write(PUBLIC / "status.json", dict(ok=True, at=edition['updated_at'], slot=slot,
                                               count=len(edition["top"]), unavailable=edition["unavailable"],
                                               degraded=edition["degraded"]))

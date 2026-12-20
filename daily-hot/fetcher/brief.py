@@ -37,6 +37,7 @@ class Usage:
     def __init__(self):
         self.stats = dict(calls=0, hit=0, miss=0, output=0, reused=0, failed=0, unknown=0,
                           estimated_yuan=0, started_at=now().isoformat(timespec='seconds'))
+        self.generated_ids = set()
         self.start = time.monotonic()
 
     def record(self, usage):
@@ -266,5 +267,6 @@ def analyse(pairs, cfg, cache_dir, usage, ai, eligible=None):
             if clean:
                 write(file, matched[0])
                 e.update(clean)
+                usage.generated_ids.add(e['id'])
             else:
                 usage.stats['failed'] += 1

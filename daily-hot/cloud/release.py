@@ -197,9 +197,14 @@ def run(mode, site, boards, reading=None):
                 print('::warning::热榜程序不可用，单独检查四个新闻来源',flush=True)
             model_flags = [] if mode == 'auto' and os.environ.get('DAILYHOT_MODEL_KEY') else ['--no-ai']
             # --publish writes exclusively into this temporary directory, even on test runs.
-            subprocess.run([sys.executable,'-B','-X','utf8','main.py','--build','--check','--publish',
-                            '--if-needed','--no-enrich','--edition',slot,*model_flags,*flags],
-                           cwd=folder/'fetcher',check=True,timeout=720)
+            try:
+                subprocess.run([sys.executable,'-B','-X','utf8','main.py','--build','--check','--publish',
+                                '--if-needed','--no-enrich','--edition',slot,*model_flags,*flags],
+                               cwd=folder/'fetcher',check=True,timeout=720)
+            finally:
+                for file in sorted((folder/'fetcher/output/v2/usage').glob('*.json')):
+                    stats = json.loads(file.read_bytes())
+                    print('Daily Hot usage:', dump(stats).decode('utf8'), flush=True)
             latest = json.loads((base/'index.json').read_bytes())['editions'][0]
             if latest['date']!=now.date().isoformat() or latest['slot']!=slot:
                 raise ValueError('Wrong edition or midnight rollover')
@@ -209,10 +214,6 @@ def run(mode, site, boards, reading=None):
             if day.get('unavailable'):
                 print('::warning::部分来源不可用',day['unavailable'])
             reading = folder/'fetcher/output/v2/reading'
-            for file in sorted((folder/'fetcher/output/v2/usage').glob('*.json')):
-                stats = json.loads(file.read_bytes())
-                print('Model calls:', stats['calls'], 'reused:', stats['reused'],
-                      'estimated CNY:', round(stats['estimated_yuan'], 4), flush=True)
         elif not idx['editions']:
             raise ValueError('首次出刊请在北京时间 12:10 后选择 auto。试跑请选 test。')
         else:
