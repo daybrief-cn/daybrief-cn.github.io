@@ -5,6 +5,7 @@ import hashlib
 import html
 import json
 import re
+import subprocess
 import sys
 from xml.etree.ElementTree import ParseError
 from functools import lru_cache
@@ -18,14 +19,14 @@ from urllib.robotparser import RobotFileParser
 from article_facts import CHECKED, EXPIRED, attach, extract
 from open_stories import FEEDS, CREDITS, collect_stories, valid_story
 from hot_topics import PLATFORMS, clean_boards, collect as collect_hot_boards, topic_events, valid_topic, upgrade_topic, connect_topics
-from press_releases import FEED as PRESS_FEED, collect_releases
+from press_releases import FEED as PRESS_FEED, FALLBACK_FEED as PRESS_FALLBACK, collect_releases
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 CHINA = timezone(timedelta(hours=8))
 AGENT = "DayBrief"
 WINDOW_DAYS = 14
-READING_VERSION = 2
+READING_VERSION = 3
 MISSING_ROBOTS = {
     "www.12306.cn": "https://www.12306.cn/mormhweb/logFiles/error.html",
     "kjs.mof.gov.cn": "http://www.mof.gov.cn/404.htm",
@@ -284,12 +285,21 @@ def collect(source, today):
 
 def safe_collect(source, today):
     if source == "hk-press":
-        try:
-            items = collect_releases(fetch(PRESS_FEED,2_000_000),today,event_record,datetime.now(CHINA))
-            return source, bool(items), items
-        except (OSError, ParseError, ValueError, LookupError) as error:
-            print(f"{source}: {type(error).__name__}")
-            return source, False, []
+        # Both URLs are official versions of the same dataset. Keep TLS verification enabled.
+        for url in (PRESS_FEED,PRESS_FALLBACK):
+            try:
+                payload = subprocess.check_output(
+                    ["curl","--fail","--silent","--show-error","--proto","=https",
+                     "--max-time","10","--max-filesize","2000000","--user-agent",AGENT,url],
+                    text=True,encoding="utf-8",stderr=subprocess.PIPE,timeout=12)
+                items = collect_releases(payload,today,event_record,datetime.now(CHINA))
+                if items:
+                    print(f"{source}: {len(items)} readable releases from {urlsplit(url).netloc}")
+                    return source, True, items
+            except (OSError, ParseError, ValueError, LookupError, subprocess.SubprocessError) as error:
+                reason = getattr(error,"stderr","") or str(error)
+                print(f"{source}: {urlsplit(url).netloc}: {reason[:160].strip()}")
+        return source, False, []
     if isinstance(source, str) and source in FEEDS:
         return collect_stories(source, today, fetch, event_record)
     try:
@@ -387,7 +397,7 @@ def choose_top(events, today):
     topics = [e for e in candidates if e.get("reading_key")]
     others = [e for e in candidates if not e.get("reading_key")]
     others.sort(key=lambda e: (-date.fromisoformat(e["last_seen"][:10]).toordinal(),
-                               bool(e.get("carried"))))
+                               bool(e.get("carried")), not bool(e.get("reading_photos"))))
     picked, seen, categories, press_count = [], set(), {}, 0
     for event in [*balanced(topics), *balanced(others)]:
         key = event.get("reading_key") or event["sources"][0]["url"]

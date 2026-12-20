@@ -46,7 +46,7 @@ jobs:
           python3 -B scripts/test_reading.py
           node --check js/reader.js
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          python3 -B -c 'from pathlib import Path; import json; refs=json.loads(Path("data/index.json").read_text()).get("editions",[]); print("current=" + ("yes" if refs and refs[0].get("reading_version")==2 else "no"))' >> "$GITHUB_OUTPUT"
+          python3 -B -c 'import sys; sys.path.insert(0,"scripts"); import public_brief as p; refs=p.read(p.DATA/"index.json",{}).get("editions",[]); print("current=" + ("yes" if refs and refs[0].get("reading_version")==p.READING_VERSION else "no"))' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: github.event_name != 'push' || steps.plan.outputs.current != 'yes'
         with:

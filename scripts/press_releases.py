@@ -10,14 +10,15 @@ from hot_topics import category_for
 
 
 FEED = 'https://sc.isd.gov.hk/TuniS/www.info.gov.hk/gia/rss/general_zh.xml'
+FALLBACK_FEED = 'https://www.info.gov.hk/gia/rss/general_zh.xml'
 DATASET = 'https://data.gov.hk/sc-data/dataset/hk-isd-gnmis-gnmis'
 TERMS = 'https://data.gov.hk/sc/terms-and-conditions'
 PUBLISHER = '香港特区政府新闻处'
 OPEN = ('社会热点','国家政策','时政大事','财经','科技与AI','娱乐','体育')
-ARTICLE_PATH = re.compile(r'/TuniS/www\.info\.gov\.hk/gia/general/\d{6}/\d{2}/(P\d{13})\.htm')
+ARTICLE_PATH = re.compile(r'(?:/TuniS/www\.info\.gov\.hk)?/gia/general/\d{6}/\d{2}/(P\d{13})\.htm')
 PHOTO_PATH = re.compile(r'/general/\d{6}/\d{2}/(P\d{13})_photo_\d+\.(?:jpg|jpeg|png)', re.I)
-SKIP = re.compile(r'失踪|寻人|遇害|被捕|缉捕|涉嫌|(?<!安全)拘捕|怀疑非法|检获|六合彩|赛车投注|只有英文')
-SERVICE = re.compile(r'交通|运输|足球|亚运|体育|行政长官|比赛|科技|文创|消费|音乐|教育|就业|社区|经济|财政|文化|展览|航班|赛事|计划|避寒中心|开放|跨境|铁路|房屋|服务|艺术|青年')
+SKIP = re.compile(r'失[踪蹤]|[寻尋]人|遇害|被捕|[缉緝]捕|涉嫌|拘捕|[怀懷]疑非法|[检檢][获獲]|六合彩|[赛賽][车車]投注|只有英文')
+SERVICE = re.compile(r'交通|[运運][输輸]|足球|[亚亞][运運]|[体體]育|行政[长長]官|比[赛賽]|科技|文[创創]|消[费費]|音[乐樂]|教育|就[业業]|社[区區]|[经經][济濟]|[财財]政|文化|展[览覽]|航班|[赛賽]事|[计計][划劃]|避寒中心|[开開]放|跨境|[铁鐵]路|房屋|服[务務]|[艺藝][术術]|青年')
 
 
 class ReleaseHTML(HTMLParser):
@@ -76,7 +77,8 @@ def collect_releases(text, today, make_event, now):
         url = row.findtext('link','')
         address = urlsplit(url)
         match = ARTICLE_PATH.fullmatch(address.path)
-        if address.scheme != 'https' or address.netloc != 'sc.isd.gov.hk' or not match or match[1] in seen:
+        if (address.scheme != 'https' or address.netloc not in ('sc.isd.gov.hk','www.info.gov.hk')
+                or not match or match[1] in seen):
             continue
         try:
             published = parsedate_to_datetime(row.findtext('pubDate','')).astimezone(timezone(timedelta(hours=8)))

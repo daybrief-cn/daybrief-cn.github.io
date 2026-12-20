@@ -4,7 +4,8 @@ import math
 import re
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode, quote
-from press_releases import PUBLISHER, OPEN
+from press_releases import ARTICLE_PATH, PUBLISHER, OPEN
+from urllib.parse import urlsplit
 
 CREDITS = {
     'screen': ('中文维基百科', '娱乐'),
@@ -22,8 +23,10 @@ def valid_story(item):
     kind = item.get('story')
     if kind == 'hk-press':
         source = item.get('reading_source') or {}
+        address = urlsplit(source.get('url',''))
         return (source.get('platform') == PUBLISHER and item.get('category') in OPEN
-                and source.get('url','').startswith('https://sc.isd.gov.hk/TuniS/www.info.gov.hk/gia/general/')
+                and address.scheme == 'https' and address.netloc in ('sc.isd.gov.hk','www.info.gov.hk')
+                and bool(ARTICLE_PATH.fullmatch(address.path))
                 and len(item.get('briefing',[]))>=2 and bool(item.get('reading_credit')))
     source = item['sources'][0]
     return (kind in CREDITS and (source['platform'], item['category']) == CREDITS[kind]
