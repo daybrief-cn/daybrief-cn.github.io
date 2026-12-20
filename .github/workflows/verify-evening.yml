@@ -1,10 +1,8 @@
 name: Verify Dec 20 Daily Hot evening edition
 on:
-  workflow_run:
-    workflows: [Daily Hot]
-    types: [completed]
   schedule:
-    # 21:45 Beijing time, after the final scheduled retry.
+    # 20:15 and 21:45 Beijing time, after the initial run and the final retry.
+    - cron: '15 12 20 12 *'
     - cron: '45 13 20 12 *'
   workflow_dispatch:
 permissions:
@@ -12,12 +10,6 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'schedule' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       (startsWith(github.event.workflow_run.created_at, '2026-12-20T12:') ||
-        startsWith(github.event.workflow_run.created_at, '2026-12-20T13:')))
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
