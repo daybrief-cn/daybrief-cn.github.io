@@ -39,7 +39,7 @@ def live_check():
 
 
 def verify_runs():
-    params = urlencode({'event': 'schedule', 'branch': 'main', 'per_page': 20,
+    params = urlencode({'branch': 'main', 'per_page': 25,
                         'created': f'{DAY}T12:00:00Z..{DAY}T15:00:00Z'})
     endpoint = API + 'actions/workflows/daily-hot.yml/runs?' + params
     runs = json.loads(request(endpoint, True))['workflow_runs']
@@ -48,19 +48,20 @@ def verify_runs():
     unresolved = 0
     lines = []
     for run in sorted(runs, key=lambda row: row['created_at']):
-        if run['event'] != 'schedule':
+        if run['event'] not in ('schedule', 'workflow_dispatch', 'push'):
             continue
+        trigger = {'schedule':'定时触发', 'workflow_dispatch':'手动触发', 'push':'提交触发'}[run['event']]
         started = datetime.fromisoformat(run['created_at']).astimezone(CN).strftime('%H:%M:%S')
         if run['status'] != 'completed':
             unresolved += 1
-            lines.append(f"- [{started} 自动触发]({run['html_url']})，当前 {run['status']}。")
+            lines.append(f"- [{started} {trigger}]({run['html_url']})，当前 {run['status']}。")
             continue
         jobs = json.loads(request(run['jobs_url'], True))['jobs']
         if any(job['name'] == 'deploy' and job['conclusion'] == 'success' for job in jobs):
             successful.append(run)
         runner = next((job for job in jobs if job['name'] == 'build' and job.get('runner_name')), None)
         suffix = f"。构建执行器为 `{runner['runner_name']}`" if runner else ''
-        lines.append(f"- [{started} 自动触发]({run['html_url']})，结果 {run['conclusion']}{suffix}。")
+        lines.append(f"- [{started} {trigger}]({run['html_url']})，结果 {run['conclusion']}{suffix}。")
         if not runner:
             continue
         job_id = runner['id']
@@ -90,7 +91,7 @@ def check():
             ref, edition = live_check()
             if edition is not None:
                 break
-    report = ['## 12 月 20 日晚报验收', '', *(lines or ['尚未看到今晚的自动触发记录。']), '']
+    report = ['## 12 月 20 日晚报验收', '', *(lines or ['尚未看到今晚的工作流记录。']), '']
     top = []
     if edition:
         top = [event for event in edition['events'] if event['id'] in edition['top']]
@@ -105,7 +106,7 @@ def check():
     if usage:
         totals = {field: sum(numbers.get(field, 0) for _, numbers in usage)
                   for field in ('calls', 'hit', 'miss', 'output', 'unknown', 'estimated_yuan')}
-        report.append(f"当晚自动运行记录到 DeepSeek 响应 {totals['calls']} 次。"
+        report.append(f"当晚运行记录到 DeepSeek 响应 {totals['calls']} 次。"
                       f"输入 {totals['hit'] + totals['miss']:,} tokens（缓存命中 {totals['hit']:,}），"
                       f"输出 {totals['output']:,} tokens，估算 ¥{totals['estimated_yuan']:.6f}。"
                       "实际扣费以 DeepSeek 账单为准。")
@@ -117,11 +118,14 @@ def check():
                  if numbers.get('edition_file') == ref['file']
                  and any(job['created_at'] >= run['created_at'] for job in successful)), default=0)
     if fresh:
-        report.append(f'成功自动发布的运行生成了 {fresh} 条出现在十条要闻中的新 AI 摘要。')
+        report.append(f'成功发布的简报含 {fresh} 条本晚新生成并进入十条要闻的 AI 摘要。')
     passed = bool(successful and edition and len(top) == 10 and official and full and ai and fresh and not unresolved)
-    report.append('\n**验收通过。**' if passed else '\n**尚未核齐全部验收项。**')
+    scheduled = any(run['event'] == 'schedule' for run in successful)
+    if not scheduled:
+        report.append('尚未验证 GitHub 定时触发成功完成部署。')
+    report.append('\n**晚报内容与发布验收通过。**' if passed else '\n**尚未核齐全部验收项。**')
     final_check = (now.hour, now.minute) >= (21, 45)
-    return '\n'.join(report), passed or not final_check
+    return '\n'.join(report), (passed and scheduled) or not final_check
 
 
 if __name__ == '__main__':

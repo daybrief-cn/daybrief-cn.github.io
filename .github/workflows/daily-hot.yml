@@ -7,11 +7,15 @@ on:
         type: choice
         default: test
         options: [test, auto, redeploy]
+  push:
+    branches: [main]
+    paths:
+      - '.github/daily-hot-trigger.json'
   schedule:
-    # UTC; 北京时间 12:10、12:27、12:47、13:17 和 20:03、20:19、20:39、21:17。
+    # UTC; 北京时间 12:10 和 20:00 开始，错峰补查当期。
     # More recovery windows allow late or missed schedule deliveries to retry.
     - cron: '10,27,47 4 * * *'
-    - cron: '3,19,39,57 12 * * *'
+    - cron: '0,3,19,39,57 12 * * *'
     - cron: '17,43 5,13 * * *'
     - cron: '23,37 14 * * *'
 permissions:
@@ -132,7 +136,12 @@ jobs:
       - name: Check for concurrent edits
         env:
           REVISION: ${{ needs.plan.outputs.revision }}
-        run: test "$(git rev-parse HEAD)" = "$REVISION"
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$REVISION" ]; then
+            git fetch --depth=1 origin "$REVISION"
+            # The backup trigger changes no source or edition data.
+            git -C .. diff --quiet "$REVISION" HEAD -- . ':(exclude).github/daily-hot-trigger.json'
+          fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: needs.plan.outputs.update == 'yes'
         with:
@@ -141,7 +150,8 @@ jobs:
       - name: Save the validated editions
         if: needs.plan.outputs.update == 'yes'
         run: |
-          git add -- cloud/history.json.gz
+          python3 -B -c 'import gzip,json,pathlib; base=pathlib.Path("cloud"); state=json.loads(gzip.decompress((base/"history.json.gz").read_bytes())); latest=state["index.json"]["editions"][0]; fields=("date","slot","key","updated_at"); (base/"latest.json").write_text(json.dumps({k:latest[k] for k in fields},ensure_ascii=False)+"\n",encoding="utf8")'
+          git add -- cloud/history.json.gz cloud/latest.json
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
