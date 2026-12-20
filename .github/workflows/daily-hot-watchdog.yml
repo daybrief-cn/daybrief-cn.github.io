@@ -1,0 +1,39 @@
+name: Daily Hot recovery check
+
+on:
+  schedule:
+    # UTC, Beijing 12:15/12:35/12:55/13:07 and 20:07/20:17/20:37/20:57/21:07.
+    - cron: '15,35,55 4 * * *'
+    - cron: '7 5,13 * * *'
+    - cron: '7,17,37,57 12 * * *'
+    # Additional late delivery checks; the program stops requesting once the current edition is live.
+    - cron: '49,53 14 * * *'
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: 'Verify the native dispatch connection even if the current edition is published'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: daily-hot-recovery
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check the live edition and dispatch recovery if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE: ${{ inputs.probe || false }}
+        run: python3 -B daily-hot/cloud/watchdog.py
