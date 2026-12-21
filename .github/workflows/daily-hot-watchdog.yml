@@ -2,15 +2,9 @@ name: Daily Hot recovery check
 
 on:
   schedule:
-    # UTC, Beijing 12:15/12:35/12:55/13:07 and 20:07/20:17/20:37/20:57/21:07.
-    - cron: '15,35,55 4 * * *'
-    - cron: '7 5,13 * * *'
-    - cron: '7,17,37,57 12 * * *'
-    # Afternoon checks also cover delayed delivery of scheduled events.
-    - cron: '11 6-11 * * *'
-    # Tonight's short observation and a final daily recovery check.
-    - cron: '53 14 20 12 *'
-    - cron: '7 14 * * *'
+    # Independent of the clock chain. Even a delayed run can queue the next deadline.
+    - cron: '17 0,4,8,12,14,18,21 * * *'
+    - cron: '37 4,12 * * *'
   workflow_dispatch:
     inputs:
       probe:
@@ -39,4 +33,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROBE: ${{ inputs.probe || false }}
-        run: python3 -B daily-hot/cloud/watchdog.py
+        run: python3 -B daily-hot/cloud/clock_jobs.py check

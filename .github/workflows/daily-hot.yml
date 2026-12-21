@@ -12,12 +12,9 @@ on:
     paths:
       - '.github/daily-hot-trigger.json'
   schedule:
-    # UTC; 北京时间 12:10 和 20:00 开始，错峰补查当期。
-    # More recovery windows allow late or missed schedule deliveries to retry.
-    - cron: '10,27,47 4 * * *'
-    - cron: '0,3,19,39,57 12 * * *'
-    - cron: '17,43 5,13 * * *'
-    - cron: '23,37 14 * * *'
+    # Backup only. The clock queues each publication in advance.
+    - cron: '10 4 * * *'
+    - cron: '0 12 * * *'
 permissions:
   contents: read
 concurrency:
@@ -84,7 +81,7 @@ jobs:
 
   build:
     needs: [plan, boards]
-    if: '!cancelled() && needs.plan.result == ''success'''
+    if: "!cancelled() && needs.plan.result == 'success' && (github.event_name != 'schedule' || needs.plan.outputs.fetch == 'yes')"
     runs-on: ubuntu-latest
     timeout-minutes: 21
     steps:
@@ -103,6 +100,7 @@ jobs:
       - name: Check reader and edition logic
         run: |
           python -B cloud/test_release.py
+          python -B cloud/test_clock_jobs.py
           node --test tests/*.test.js
           node --check js/reader.js
       - name: Collect, validate and assemble

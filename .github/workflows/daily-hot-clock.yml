@@ -1,0 +1,90 @@
+name: Daily Hot clock
+run-name: Daily Hot clock ${{ inputs.at }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      at:
+        description: 'Next Beijing edition YYYY-MM-DD HH:MM, or start for a two-minute bootstrap'
+        required: true
+        default: start
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-hot-clock-${{ inputs.at }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      target: ${{ steps.plan.outputs.target }}
+      long: ${{ steps.plan.outputs.long }}
+      medium: ${{ steps.plan.outputs.medium }}
+      short: ${{ steps.plan.outputs.short }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          AT: ${{ inputs.at }}
+        run: python3 -B daily-hot/cloud/clock_jobs.py prepare
+
+  # Static GitHub environment wait timers, in 180 / 30 / 5 minute increments.
+  long:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: daily-hot-wait-${{ needs.plan.outputs.long }}
+    steps:
+      - run: date -u
+
+  medium:
+    needs: [plan, long]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: daily-hot-wait-${{ needs.plan.outputs.medium }}
+    steps:
+      - run: date -u
+
+  wake:
+    needs: [plan, medium]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: daily-hot-wait-${{ needs.plan.outputs.short }}
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Queue next deadline and check this edition
+        env:
+          TARGET: ${{ needs.plan.outputs.target }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B daily-hot/cloud/clock_jobs.py wake
+
+  recheck:
+    needs: wake
+    if: "!cancelled() && needs.wake.result != 'skipped'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: daily-hot-wait-5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Recover a missing edition or timer five minutes later
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B daily-hot/cloud/clock_jobs.py check
